@@ -1,0 +1,280 @@
+const english = {
+  "造形範囲に収まる最大サイズにする": "Fit the largest tile to the build area",
+  "その他の形式でダウンロード": "Other download formats",
+  "開発中の早期アクセス機能です。": "Early access feature.",
+  "OBJをダウンロード": "Download OBJ",
+  "glTF（GLB）をダウンロード": "Download glTF (GLB)",
+  "確定後のサイズと個数（横 × 縦）": "Resulting size (width × height) and quantity",
+  "Tileform — タイルパーツ設計スタジオ": "Tileform — Tile Design Studio",
+  "Tileform ホーム": "Tileform home",
+  "バージョン 1.9.0": "Version 1.9.0",
+  "ブラウザでつくる、小さなCAD。": "Tile design in your browser",
+  "使い方": "Help",
+  "サイズを決める": "Set the size",
+  "縦": "Height",
+  "縦を1減らす": "Decrease height by one",
+  "縦のマス数": "Height in studs",
+  "縦を1増やす": "Increase height by one",
+  "横": "Width",
+  "横を1減らす": "Decrease width by one",
+  "横のマス数": "Width in studs",
+  "横を1増やす": "Increase width by one",
+  "プリセット": "Presets",
+  "詳細設定": "Advanced settings",
+  "配置ピッチ・仕上がり寸法": "Stud pitch and finished size",
+  "配置ピッチ 8 mm": "8 mm stud pitch",
+  "横 4マス, 31.2 mm": "Width 4 studs, 31.2 mm",
+  "縦 2マス, 15.2 mm": "Height 2 studs, 15.2 mm",
+  "横 × 縦 · 厚さ 3.12 mm": "Width × height · 3.12 mm thick",
+  "モデルを選ぶ": "Choose a model",
+  "パーツのバージョン": "Part version",
+  "v4（初期設定）": "v4 (default)",
+  "v3.2（旧v3系）": "v3.2 (legacy v3)",
+  "v2（外周削減なし）": "v2 (full outline)",
+  "造形範囲を決める": "Build area",
+  "横 × 縦": "Width × height",
+  "プリンター / ビルドプレート": "Printer / build plate",
+  "造形範囲に収まる": "Fit the largest tile",
+  "最大サイズにする": "to the build area",
+  "床の枠は造形範囲、内側のグリッドは8 mm単位で収まる範囲です。ブリムや機種固有の除外領域は含みません。タイルは各辺32マスまで。": "The outline shows the build area. The grid shows the available space in 8 mm increments. Brims and printer-specific exclusions are omitted. Tiles are limited to 32 studs per side.",
+  "見え方を変える": "Preview appearance",
+  "凹凸をくっきり表示": "Highlight surface detail",
+  "くぼみと段差を強調。": "Highlights recesses and steps.",
+  "STLには影響しません。": "Preview only.",
+  "パーツを色分け": "Color by part",
+  "配置と向きを確認できます": "See part placement and orientation.",
+  "モデルの色": "Model color",
+  "単色プリセット": "Solid color presets",
+  "グレー": "Gray",
+  "アイボリー": "Ivory",
+  "チャコール": "Charcoal",
+  "ブルー": "Blue",
+  "セージ": "Sage",
+  "テラコッタ": "Terracotta",
+  "カラーパレット": "Color picker",
+  "色分けON時はパーツごとの色を優先し、OFFにすると選んだ単色を表示します。STLには色は含まれません。": "Turn off part colors to use the selected solid color. STL files contain geometry only.",
+  "パーツを離して表示": "Explode parts",
+  "出力時は隙間なく一体化": "Exports fuse parts into a solid.",
+  "タイルを分割": "Split tile",
+  "分割設定": "Split settings",
+  "ピースを選んで分割します。各ピースは横・縦ともに2マス以上必要です。": "Choose a piece to split. Each piece must be at least two studs wide and two studs high.",
+  "分割するピース": "Piece to split",
+  "ピースの配置": "Piece layout",
+  "分割候補": "Suggested splits",
+  "左右に2分割": "2 across",
+  "左右に3分割": "3 across",
+  "上下に2分割": "2 down",
+  "縦横に2分割": "2 across and down",
+  "分割方法": "Split method",
+  "分割数を入力": "Enter split counts",
+  "マス境界を指定": "Pick a stud boundary",
+  "横の分割数": "Splits across",
+  "縦の分割数": "Splits down",
+  "切る方向": "Cut direction",
+  "左右に分ける": "Split left and right",
+  "上下に分ける": "Split top and bottom",
+  "図の境界線か、境界の番号を選びます。": "Select a line on the diagram or choose a boundary number.",
+  "確定後のサイズと個数": "Resulting sizes and quantities",
+  "分割を確定": "Apply split",
+  "1つ戻す": "Undo last split",
+  "ピース別のSTL": "STL files by piece size",
+  "合計": "Total",
+  "プリントへ進む": "Print the tile",
+  "STLをダウンロード": "Download STL",
+  "実寸・mm単位": "Full scale in mm",
+  "ひとつの立体として出力": "One solid per file",
+  "その他の形式で": "Other download",
+  "ダウンロード": "formats",
+  "開発中の": "Early",
+  "早期アクセス機能です。": "access feature.",
+  "OBJを": "Download OBJ",
+  "glTF（GLB）を": "Download glTF (GLB)",
+  "OBJはmm、GLBはm単位に換算します。": "OBJ uses mm. GLB uses meters.",
+  "実寸は同じです。": "Both have the same physical size.",
+  "準備中 · 0%": "Preparing · 0%",
+  "キャンセル": "Cancel",
+  "モデル出力の進捗": "Model export progress",
+  "初期設定に戻す": "Restore defaults",
+  "あなたのアイデアを、手のひらに。": "Design a tile for your build.",
+  "3Dプレビュー": "3D preview",
+  "オートアセンブリ": "Automatic assembly",
+  "視点": "View",
+  "構造面": "Underside",
+  "フラット面": "Flat face",
+  "パーツを読み込んでいます": "Loading parts",
+  "モデルを準備中": "Preparing model",
+  "プレビュー操作": "Preview controls",
+  "拡大": "Zoom in",
+  "縮小": "Zoom out",
+  "タイル全体を表示": "Fit tile",
+  "床を表示": "Show floor",
+  "ドラッグで回転 · スクロールでズーム": "Drag to rotate · Scroll to zoom",
+  "2ステップで、": "Build a tile",
+  "タイルが完成。": "in two steps.",
+  "マス": "studs",
+  "総パーツ数": "Total parts",
+  "パーツの内訳を表示": "Show part breakdown",
+  "角パーツ": "Corner part",
+  "四隅をきれいに閉じる": "Closes each corner",
+  "角v4.stl": "corner-v4.stl",
+  "個": "pcs",
+  "端パーツ": "Edge part",
+  "外周をつなぐ": "Closes the perimeter",
+  "端v4.stl": "edge-v4.stl",
+  "中パーツ": "Center part",
+  "内側を埋める": "Fills the interior",
+  "中v4.stl": "center-v4.stl",
+  "↳ 位置も、回転も、自動で。": "Positions and rotations are automatic.",
+  "元のSTLを基に自動配置": "Assembled from the source STL files",
+  "閉じる": "Close",
+  "数字から、": "Design",
+  "プリントまで。": "and print a tile.",
+  "01 サイズを決める": "01 Set the size",
+  "ピース": "Piece",
+  "マス境界": "Stud boundary",
+  "印刷数": "Print quantity",
+  "有効な分割を指定してください。": "Choose a valid split.",
+  "この方向では分割できません。": "This piece is too small to split in this direction.",
+  "02 プリントへ進む": "02 Print the tile",
+  "スライサーではmm単位として読み込んでください。": "Import the STL in millimeters in your slicer.",
+  "・追加設定": " and settings",
+  "プレビュー": "Preview",
+  "タイルの分割": "Splitting a tile",
+  "モデルと寸法": "Models and dimensions",
+  "造形範囲と見え方": "Build area and appearance",
+  "注意事項": "Printing and compatibility",
+  "バージョンアップ履歴": "Release history",
+  "バージョンアップ": "Release ",
+  "履歴": "history",
+  "更新履歴": "Release notes",
+  "ページ内の移動": "On this page",
+  "今後のアップデート予定": "Planned updates",
+  "今後の": "Planned ",
+  "アップデート予定": "updates",
+  "少しずつ、作りやすく、見やすく。": "Changes to tile design and printing.",
+  "これまでの主な変更をまとめました。": "See what changed in each release.",
+  "日時はすべて日本時間（JST）です。過去分は公開記録に基づく公開日時、更新日時と記載した項目は、このページを更新した日時です。": "All dates use Japan Standard Time. Publication dates come from the deployment records. Update dates show when this page was edited.",
+  "今後追加・改善していきたい内容です。実装時期は未定です。": "These updates do not have scheduled release dates.",
+  "1×1・1×2サイズの追加": "1×1 and 1×2 sizes",
+  "三角形など、複雑な形状への対応": "Support for triangles and other shapes",
+  "タイル面への文字・模様の追加": "Text and patterns on tile faces",
+  "テクニックパーツの追加": "Technic parts",
+  "操作性の向上": "Usability improvements",
+  "UIの変更": "Interface changes",
+  "更新日時と、これまでの主な変更内容を確認できます。": "See release dates and changes.",
+  "バージョンアップ履歴を見る →": "View release history →",
+  "更新履歴を閉じる": "Close release history",
+  "← 使い方に戻る": "← Back to help",
+  "サイズ・モデル・見え方・プリンター設定は、このブラウザに自動保存します。": "Size, model, appearance, and printer settings are saved in this browser.",
+  "このブラウザでは設定を保存できません。現在の設定はこの画面で使えます。": "This browser cannot save settings. You can still use them on this page.",
+  "カスタム（mmで手動設定）": "Custom (enter mm)",
+  "自動配置されたタイルの3Dモデル": "3D model of the assembled tile",
+  "タイルは造形範囲内です。": "The tile fits the build area.",
+  "タイルが造形範囲を超えています。サイズか造形範囲を見直してください。": "The tile exceeds the build area. Adjust the tile or build area size.",
+  "横・縦は16〜1000 mmで入力してください。床は直前の有効なサイズを表示しています。": "Enter width and height between 16 and 1000 mm. The floor shows the last valid size.",
+  "縦・横は2〜32の整数を入力してください。": "Enter whole numbers from 2 to 32 for height and width.",
+  "HEXは3桁または6桁の16進数で入力してください。": "Enter a 3- or 6-digit hexadecimal color.",
+  "RGBはそれぞれ0〜255の整数で入力してください。": "Enter a whole number from 0 to 255 for each RGB channel.",
+  "一体化しています…": "Joining parts…",
+  "準備中": "Preparing",
+  "完了": "Complete",
+  "計算エンジンを準備中": "Starting the geometry engine",
+  "パーツを読み込み中": "Loading parts",
+  "接合面を結合中": "Joining part faces",
+  "単一ソリッドを検証中": "Checking the solid",
+  "結合データを作成中": "Creating the joined mesh",
+  "キャンセルしました": "Canceled",
+  "出力をキャンセルしました。サイズを変えて再実行できます。": "Export canceled. You can adjust the size and try again.",
+  "出力に失敗しました": "Export failed",
+  "読み込みエラー": "Load error",
+  "パーツの内訳を閉じる": "Hide part breakdown",
+  "履歴を読み込んでいます…": "Loading release history…",
+  "履歴ページを直接開く": "Open the release history page",
+  "外周だけ各辺0.4 mm小さくなります。\n外寸：マス数×8−0.8 mm。\n角・端・中すべてv4。": "The outer edge is inset 0.4 mm on each side.\nOverall size is 8 mm per stud minus 0.8 mm.\nAll parts use v4.",
+  "外周だけ各辺0.1 mm小さくなります。\n外寸：マス数×8−0.2 mm。\n角・端・中すべてv3.2。": "The outer edge is inset 0.1 mm on each side.\nOverall size is 8 mm per stud minus 0.2 mm.\nAll parts use v3.2.",
+  "外周削減なし。\n外寸：マス数×8 mm。\n角・端・中すべてv2。": "Overall size is 8 mm per stud.\nAll parts use v2."
+};
+
+let inEnglish = false;
+let observer;
+const originals = new WeakMap();
+const attributes = ['aria-label','title','alt'];
+
+export function tr(text) {
+  if (!inEnglish) return text;
+  if (Object.hasOwn(english,text)) return english[text];
+  return text
+    .replace(/^(横|縦) (\d+)マス/, (_, axis, studs) => english[axis] + ' ' + studs + ' studs')
+    .replace('横 × 縦 · 厚さ ', 'Width × height · Thickness ')
+    .replace(/最大 (\d+) × (\d+)マス\n実寸 /, 'Maximum $1 × $2 studs\nActual size ')
+    .replace('自動配置済み', 'Assembled')
+    .replace(/^(角|端|中)(v[\d.]+)\.stl$/, (_, part, version) => ({角:'corner',端:'edge',中:'center'})[part] + '-' + version + '.stl')
+    .replace(/^(角|端|中)パーツの形状$/, (_, part) => 'Shape of the ' + ({角:'corner',端:'edge',中:'center'})[part] + ' part')
+    .replace(/パーツを配置中/, 'Placing parts')
+    .replace(/(STL|OBJ|GLB)データを作成中/, 'Creating $1')
+    .replace(/^(準備中|完了|計算エンジンを準備中|パーツを読み込み中|接合面を結合中|単一ソリッドを検証中|結合データを作成中)(?= ·)/, stage => english[stage])
+    .replace(/^ダウンロードを開始しました · (.+)面 · 単一ソリッド/, 'Download started · $1 faces · One solid')
+    .replace(/^出力できませんでした：.+$/, 'Export failed. Try again.')
+    .replace(/^プレビューを開始できませんでした：.+$/, 'The preview could not start.');
+}
+
+function translate(node, attribute) {
+  const value = attribute ? node.getAttribute(attribute) : node.data;
+  if (value === null) return;
+  let saved = originals.get(node);
+  if (!saved) originals.set(node, saved = new Map());
+  const previous = saved.get(attribute);
+  const source = previous?.rendered === value ? previous.source : value;
+  const trimmed = source.trim();
+  const result = trimmed ? source.replace(trimmed, () => tr(trimmed)) : source;
+  saved.set(attribute, {source,rendered:result});
+  if (value === result) return;
+  if (attribute) node.setAttribute(attribute,result);
+  else node.data = result;
+}
+
+function update(root) {
+  if (root.nodeType === Node.TEXT_NODE) {
+    translate(root,null);
+    return;
+  }
+  if (root.nodeType !== Node.ELEMENT_NODE || root.matches('script, style, [data-en-help]')) return;
+  for (const attribute of attributes) translate(root,attribute);
+  for (const node of root.childNodes) update(node);
+}
+
+export function setupLanguage(onChange) {
+  const toggle = document.querySelector('#language-toggle');
+  const englishHelp = document.querySelector('[data-en-help]');
+  const japaneseHelp = document.querySelector('[data-ja-help]');
+  const observe = () => observer.observe(document.body, {subtree:true, childList:true, characterData:true, attributes:true, attributeFilter:attributes});
+  observer = new MutationObserver(records => {
+    observer.disconnect();
+    for (const record of records) {
+      if (record.attributeName) translate(record.target,record.attributeName);
+      else if (record.type === 'characterData') update(record.target);
+      else for (const node of record.addedNodes) update(node);
+    }
+    observe();
+  });
+  function setLanguage(value) {
+    inEnglish = value;
+    observer.disconnect();
+    document.documentElement.lang = value ? 'en' : 'ja';
+    toggle.textContent = value ? 'JP' : 'EN';
+    toggle.setAttribute('aria-label',value ? '日本語に切り替え' : 'Switch to English');
+    englishHelp.hidden = !value;
+    japaneseHelp.hidden = value;
+    update(document.body);
+    document.title = tr('Tileform — タイルパーツ設計スタジオ');
+    observe();
+    onChange();
+  }
+  let preferred = 'ja';
+  try { preferred = localStorage.getItem('tileform.language') || 'ja'; } catch {}
+  setLanguage(preferred === 'en');
+  toggle.onclick = () => {
+    setLanguage(!inEnglish);
+    try { localStorage.setItem('tileform.language',document.documentElement.lang); } catch {}
+  };
+}

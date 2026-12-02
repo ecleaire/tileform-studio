@@ -23,6 +23,8 @@ jobs:
           node-version: 22
       - name: Verify settings and maximum size
         run: node scripts/verify-settings.mjs
+      - name: Verify tile splitting
+        run: node scripts/verify-split.mjs
       - name: Verify printable geometry
         run: node scripts/verify.mjs
       - name: Verify OBJ and GLB exports

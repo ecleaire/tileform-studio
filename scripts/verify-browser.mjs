@@ -56,7 +56,7 @@ try{
       const response=await fetch(origin+'/?verify='+version,{signal:AbortSignal.timeout(10000),cache:'no-store'});
       return response.ok&&(await response.text()).includes('v'+version);
     },'published version '+version,180000);
-    for(const file of ['typography.css','changelog.html','changelog.css','history-dialog.js','history-dialog.css','formats.js','app.js','core.js','settings.js','export-worker.js','solid.js','style.css','assets/corner.stl','assets/edge.stl','assets/center.stl','assets/v2/corner.stl','assets/v2/edge.stl','assets/v2/center.stl','assets/v3/corner.stl','assets/v3/edge.stl','assets/v3/center.stl','vendor/manifold.wasm']){
+    for(const file of ['typography.css','changelog.html','changelog.css','history-dialog.js','history-dialog.css','formats.js','app.js','core.js','settings.js','split.js','split-panel.js','language.js','export-worker.js','solid.js','style.css','assets/corner.stl','assets/edge.stl','assets/center.stl','assets/v2/corner.stl','assets/v2/edge.stl','assets/v2/center.stl','assets/v3/corner.stl','assets/v3/edge.stl','assets/v3/center.stl','vendor/manifold.wasm']){
       const response=await fetch(origin+'/'+file+'?v='+version,{signal:AbortSignal.timeout(15000),cache:'no-store'});
       assert.equal(response.status,200,'published '+file);
       const digest=buffer=>createHash('sha256').update(buffer).digest('hex');
@@ -221,7 +221,7 @@ try{
   assert.equal(await evaluate("document.querySelector('#model-color').value"),'#123456');
   await evaluate("document.querySelector('[data-size=\"2,4\"]').click();document.querySelector('#export').click()");
   assert.equal(await evaluate("document.querySelector('#rows').disabled && document.querySelector('#cols').disabled"),true);
-  await poll(()=>evaluate("document.querySelector('#export-status').textContent.includes('保存しました')"),'STL export finished',90000);
+  await poll(()=>evaluate("document.querySelector('#export-status').textContent.includes('ダウンロードを開始しました')"),'STL export finished',90000);
   assert.equal(await evaluate("!document.querySelector('#rows').disabled && !document.querySelector('#export').disabled"),true);
   const stlHash = "(async()=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await window.__lastExport.arrayBuffer()))))()";
   const visibleFloorExport = await evaluate(stlHash);
@@ -255,7 +255,7 @@ try{
   await poll(()=>evaluate("document.querySelector('#export-status').textContent.includes('キャンセル') && !document.querySelector('#export').disabled"),'cancelled worker',5000);
   assert.equal(await evaluate("window.__lastExport==null && !document.querySelector('#rows').disabled && document.querySelector('#export-cancel').hidden"),true);
   await evaluate("document.querySelector('[data-size=\"2,4\"]').click();document.querySelector('#export').click()");
-  await poll(()=>evaluate("document.querySelector('#export-status').textContent.includes('保存しました')"),'export after cancellation',90000);
+  await poll(()=>evaluate("document.querySelector('#export-status').textContent.includes('ダウンロードを開始しました')"),'export after cancellation',90000);
   assert.deepEqual(await evaluate(stlHash),visibleFloorExport,'floor visibility must not change exported STL bytes');
   assert.equal(await evaluate("document.querySelector('#export-progressbar').value"),1);
   const output=await evaluate("(async()=>{const buffer=await window.__lastExport.arrayBuffer(),view=new DataView(buffer),n=view.getUint32(80,true),min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];for(let i=0;i<n;i++)for(let j=0;j<9;j++){const x=view.getFloat32(84+i*50+12+j*4,true),axis=j%3;min[axis]=Math.min(min[axis],x);max[axis]=Math.max(max[axis],x);}return {valid:buffer.byteLength===84+50*n,n,size:max.map((v,i)=>Math.round((v-min[i])*100)/100)};})()");
@@ -335,6 +335,89 @@ try{
     for(const box of bounds)assert.ok(box.left>=-0.1&&box.right<=box.w+.1&&box.top>=-.1&&box.bottom<=box.h+.1,`${view}: cropped label ${JSON.stringify(box)}`);
   }
   }
+  // Resize, split the center piece through the actual map, and verify both unique downloads.
+  await send('Emulation.setDeviceMetricsOverride',{width:1280,height:844,deviceScaleFactor:1,mobile:false});
+  const setField = (id, value, event='input') => evaluate(`{const field=document.querySelector('#${id}');field.value=${JSON.stringify(value)};field.dispatchEvent(new Event('${event}',{bubbles:true}));}`);
+  const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+  const counts = () => evaluate("[...document.querySelectorAll('#split-files li')].map(row=>[row.dataset.size,Number(row.dataset.count)])");
+  await setField('rows','8');
+  await setField('cols','12');
+  await click('#split-panel>summary');
+  await click('[data-split-counts="3,1"]');
+  assert.match(await evaluate("document.querySelector('#split-preview').textContent"),/4 × 8.*31.2 × 63.2 mm.*3/);
+  await click('#split-confirm');
+  assert.deepEqual(await counts(),[['4,8',3]]);
+  await setField('split-piece','1','change');
+  await setField('split-mode','boundary','change');
+  await setField('split-axis','y','change');
+  const cut = await evaluate(`(async()=>{
+    const line = document.querySelectorAll('#split-map .split-boundary.y')[2];
+    line.scrollIntoView({block:'center'});
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+    const rect=line.getBoundingClientRect();
+    return {x:rect.x+rect.width/2,y:rect.y+rect.height/2};
+  })()`);
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...cut});
+  await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...cut});
+  assert.match(await evaluate("document.querySelector('#split-preview').textContent"),/4 × 4.*31.2 × 31.2 mm.*2/);
+  await click('#split-confirm');
+  assert.deepEqual(await counts(),[['4,8',2],['4,4',2]]);
+  assert.match(await evaluate("document.querySelector('#split-total').textContent"),/^96 /);
+  assert.deepEqual(await evaluate("[...document.querySelectorAll('#split-map .split-piece')].map(piece=>piece.style.gridColumnStart)"),['1','5','5','9']);
+  await click('#split-undo');
+  assert.deepEqual(await counts(),[['4,8',3]]);
+  assert.equal(await evaluate("document.querySelector('#split-piece').value"),'1');
+  await setField('split-mode','counts','change');
+  await setField('split-down','2');
+  await click('#split-confirm');
+  assert.deepEqual(await counts(),[['4,8',2],['4,4',2]]);
+  for (const rows of [8,4]) {
+    await evaluate("window.__lastExport=null");
+    await click('#split-files [data-size="4,'+rows+'"] button');
+    await poll(()=>evaluate("window.__lastExport !== null && document.querySelector('#split-feedback #export-status').textContent.includes('ダウンロードを開始しました')"),'split STL download');
+    assert.equal(await evaluate("window.__lastFilename"),'tileform_v4_'+rows+'x4.stl');
+    const extents = await evaluate(`(async()=>{
+      const view=new DataView(await window.__lastExport.arrayBuffer()), lo=[Infinity,Infinity], hi=[-Infinity,-Infinity];
+      for(let i=0;i<view.getUint32(80,true);i++)for(let j=0;j<9;j++)if(j%3<2){
+        const axis=j%3, v=view.getFloat32(96+i*50+j*4,true);
+        lo[axis]=Math.min(lo[axis],v);
+        hi[axis]=Math.max(hi[axis],v);
+      }
+      return hi.map((v,i)=>Math.round((v-lo[i])*10)/10);
+    })()`);
+    assert.deepEqual(extents,[31.2,8*rows-.8]);
+  }
+  await setField('cols','10');
+  await click('[data-split-counts="2,2"]');
+  await click('#split-confirm');
+  assert.deepEqual(await counts(),[['5,4',4]]);
+  await send('Emulation.setDeviceMetricsOverride',{width:320,height:844,deviceScaleFactor:1,mobile:true});
+  await setField('split-axis','x','change');
+  await setField('split-mode','boundary','change');
+  const tap = await evaluate(`(async()=>{
+    const line = document.querySelector('#split-map .split-boundary.x');
+    line.scrollIntoView({block:'center'});
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+    const rect=line.getBoundingClientRect();
+    return {x:rect.x+rect.width/2,y:rect.y+rect.height/2};
+  })()`);
+  await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[tap]});
+  await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  await poll(()=>evaluate("!document.querySelector('#split-confirm').disabled"),'touch boundary selection');
+  await click('#split-confirm');
+  assert.deepEqual(await counts(),[['2,4',1],['3,4',1],['5,4',3]]);
+  await click('#split-undo');
+  assert.deepEqual(await counts(),[['5,4',4]]);
+  await click('#language-toggle');
+  assert.equal(await evaluate('document.documentElement.lang'),'en');
+  await poll(()=>evaluate("document.querySelector('#split-panel summary').textContent==='Split tile'"),'English split labels');
+  await verifyReadableText();
+  await click('#help-open');
+  assert.equal(await evaluate("document.querySelector('[data-en-help]').hidden"),false);
+  await click('#help-close');
+  await click('#language-toggle');
+  assert.equal(await evaluate('document.documentElement.lang'),'ja');
+  assert.deepEqual(await counts(),[['5,4',4]]);
   await evaluate("localStorage.setItem('tileform.settings.v1','broken JSON')");
   await reloadReady('corrupt settings fallback');
   assert.equal(await evaluate("document.querySelector('#project-name').textContent"),'Tile_2×4');
@@ -343,7 +426,7 @@ try{
   assert.equal(await evaluate("document.querySelector('#project-name').textContent"),'Tile_2×4');
   assert.equal(await evaluate("document.querySelector('.settings-storage #settings-note')===null && document.querySelector('#help #settings-note')!==null"),true);
   await evaluate("document.querySelector('#help-open').click()");
-  assert.equal(await evaluate("document.querySelector('#help section:last-child a').getAttribute('href')"),'./changelog.html');
+  assert.equal(await evaluate("document.querySelector('#help').lastElementChild.querySelector('a').getAttribute('href')"),'./changelog.html');
   for(const width of [320,390,1280]){
     await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width<760});
     await verifyReadableText();
@@ -352,7 +435,7 @@ try{
   }
   const beforeHistory=await evaluate("({url:location.href,name:document.querySelector('#project-name').textContent,scroll:document.querySelector('#help').scrollTop})");
   await evaluate("document.querySelector('.help-history a').click()");
-  await poll(()=>evaluate("document.querySelector('#history-dialog').open && document.querySelectorAll('#history-dialog .release').length===21"),'history popup');
+  await poll(()=>evaluate("document.querySelector('#history-dialog').open && document.querySelectorAll('#history-dialog .release').length===22"),'history popup');
   assert.equal(await evaluate("document.querySelector('#help').open"),false);
   assert.equal(await evaluate("location.href"),beforeHistory.url);
   assert.equal(await evaluate("document.querySelector('#project-name').textContent"),beforeHistory.name);
@@ -370,7 +453,7 @@ try{
   await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
   await poll(()=>evaluate("document.querySelector('#help').open && !document.querySelector('#history-dialog').open"),'escape returns to help');
   await send('Page.navigate',{url:origin+'/changelog.html'});
-  await poll(()=>evaluate("document.querySelectorAll('.release').length===21"),'release history');
+  await poll(()=>evaluate("document.querySelectorAll('.release').length===22"),'release history');
   assert.equal(await evaluate("document.querySelector('.release-version').textContent"),'v'+version);
   assert.equal(await evaluate("[...document.querySelectorAll('time')].every(t=>!Number.isNaN(Date.parse(t.dateTime))&&/\\d{4}\\/\\d{2}\\/\\d{2} \\d{2}:\\d{2}/.test(t.textContent))"),true);
   for(const width of [320,390,1280]){

@@ -1,8 +1,21 @@
 # TILEFORM Studio
 
-**v1.8.0** · [アプリを開く](https://ecleaire.github.io/tileform-studio/)
+**v1.9.0** · [アプリを開く](https://ecleaire.github.io/tileform-studio/)
 
 縦と横のマス数を指定するだけで、3種類のSTLパーツを自動配置し、3Dプリント用のタイルを作成できるWebアプリです。インストール不要で、PC・スマートフォンから利用できます。
+
+### タイルを分割する
+
+1. アプリで全体のサイズを設定し、「タイルを分割」を開きます。分割するピースは図または一覧で選べます。
+2. 候補、横・縦の分割数、または図上のマス境界を指定し、確定後の寸法と印刷個数を確認します。各ピースは横・縦ともに2マス以上です。
+3. 「分割を確定」を押します。必要なら選んだピースを追加で分割するか、「1つ戻す」で直前の分割を取り消します。
+4. ピース別の一覧から、各寸法につき1ファイルをダウンロードします。スライサーでは表示された印刷個数になるように複製します。横10 × 縦8マスを縦横に2分割すると、横5 × 縦4マスのSTLが1種類、印刷個数は4個です。
+
+全体サイズを変えると分割をやり直します。ヘッダーの **EN / JP** で表示言語を切り替えられます。
+
+### Split a tile in English
+
+Switch to **EN**, set the tile size, and open **Split tile**. Pick a piece and use a suggestion, enter split counts, or choose a boundary on the diagram. Review the resulting sizes and quantities, then apply the split. You can split individual pieces again or undo the last split. Download one STL per width and height and duplicate it in your slicer to match the print quantity.
 
 ### v1.8.0：プレビューの床を非表示に
 
