@@ -1,6 +1,6 @@
-import {tileSpan} from './core.js?v=1.9.8';
-import {wholeTile, splitTile, groupPieces} from './split.js?v=1.9.8';
-import {tr} from './language.js?v=1.9.8';
+import {maxTileSize, tileSpan} from './core.js?v=1.9.9';
+import {wholeTile, splitTile, groupPieces, getPlateFit, suggestPlateSplit} from './split.js?v=1.9.9';
+import {tr} from './language.js?v=1.9.9';
 
 export function setupSplitPanel({getSize, download, onPreview}) {
   const panel = document.querySelector('#split-panel');
@@ -12,9 +12,10 @@ export function setupSplitPanel({getSize, download, onPreview}) {
   const goToPrint = get('go-to-print');
   const output = document.querySelector('#split-output');
   const printHeading = output.querySelector('#split-output-heading');
+  const fitPlate = get('fit-plate');
   const steppers = [...get('counts').querySelectorAll('[data-count]')];
-  const candidates = [...get('suggestions').querySelectorAll('button')];
-  let size, pieces, selected = 0, boundary, locked = true;
+  const candidates = [...get('suggestions').querySelectorAll('[data-split-counts]')];
+  let size, capacity, pieces, selected = 0, boundary, locked = true;
   let method = 'suggestions';
   const history = [];
 
@@ -22,6 +23,7 @@ export function setupSplitPanel({getSize, download, onPreview}) {
   const physicalSize = (piece) =>
     tileSpan(piece.cols, size.modelVersion) + ' × ' + tileSpan(piece.rows, size.modelVersion) + ' mm';
   const describe = (piece) => dimensions(piece) + ' · ' + physicalSize(piece);
+  const fitText = {fits:'造形範囲内', rotated:'90°回転で範囲内', outside:'造形範囲外'};
   function resultRow(group) {
     const row = document.createElement('li');
     const details = document.createElement('div');
@@ -39,7 +41,11 @@ export function setupSplitPanel({getSize, download, onPreview}) {
     const meta = document.createElement('div');
     meta.className = 'split-result-meta';
     meta.append(details, ' ', quantity);
-    row.append(meta);
+    const status = document.createElement('span');
+    status.className = 'split-fit-status';
+    status.dataset.fit = getPlateFit(group, capacity);
+    status.textContent = tr(fitText[status.dataset.fit]);
+    row.append(meta, ' ', status);
     return row;
   }
   const button = (label, onClick) => {
@@ -78,7 +84,11 @@ export function setupSplitPanel({getSize, download, onPreview}) {
     across.max = Math.floor(piece.cols / 2);
     down.max = Math.floor(piece.rows / 2);
     get('count-limits').textContent = tr('分割数の上限') + ' ' + across.max + ' × ' + down.max;
-    for (const candidate of candidates) {
+    const recommendation = suggestPlateSplit(piece, capacity);
+    fitPlate.hidden = !recommendation;
+    fitPlate.dataset.splitCounts = recommendation ? recommendation.across + ',' + recommendation.down : '';
+    get('plate-message').hidden = method !== 'suggestions' || Boolean(recommendation) || getPlateFit(piece, capacity) !== 'outside';
+    for (const candidate of [fitPlate, ...candidates]) {
       const [width, height] = candidate.dataset.splitCounts.split(',').map(Number);
       const planned = splitTile([piece], 0, width, height);
       candidate.disabled = !planned;
@@ -145,6 +155,7 @@ export function setupSplitPanel({getSize, download, onPreview}) {
     get('history-actions').hidden = !history.length;
     output.hidden = goToPrint.hidden = pieces.length === 1;
     output.querySelector('#split-total').textContent = pieces.reduce((sum, item) => sum + item.cols * item.rows, 0) + ' ' + tr('マス');
+    output.querySelector('#split-print-plate').textContent = tr('設定中の造形範囲') + ' ' + size.plateWidth + ' × ' + size.plateDepth + ' mm';
     output.querySelector('#split-files').replaceChildren(...groupPieces(pieces).map(group => {
       const row = resultRow(group);
       row.dataset.size = group.cols + ',' + group.rows;
@@ -166,7 +177,7 @@ export function setupSplitPanel({getSize, download, onPreview}) {
       const limit = Number(stepper.dataset.step) < 0 ? Number(input.min) : Number(input.max);
       stepper.disabled = input.valueAsNumber === limit;
     }
-    for (const candidate of candidates) candidate.setAttribute('aria-pressed', String(!byBoundary && candidate.dataset.splitCounts === across.value + ',' + down.value));
+    for (const candidate of [fitPlate, ...candidates]) candidate.setAttribute('aria-pressed', String(!byBoundary && candidate.dataset.splitCounts === across.value + ',' + down.value));
     get('result').hidden = !hasDraft;
     const results = get('preview');
     results.replaceChildren();
@@ -284,6 +295,7 @@ export function setupSplitPanel({getSize, download, onPreview}) {
       message.textContent = '';
     }
     size = next;
+    capacity = maxTileSize(size.plateWidth, size.plateDepth, size.modelVersion);
     locked = disabled;
     render(true);
   }
