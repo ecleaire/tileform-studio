@@ -1,6 +1,6 @@
-import {tileSpan} from './core.js?v=1.9.6';
-import {wholeTile, splitTile, groupPieces} from './split.js?v=1.9.6';
-import {tr} from './language.js?v=1.9.6';
+import {tileSpan} from './core.js?v=1.9.7';
+import {wholeTile, splitTile, groupPieces} from './split.js?v=1.9.7';
+import {tr} from './language.js?v=1.9.7';
 
 export function setupSplitPanel({getSize, download, onPreview}) {
   const panel = document.querySelector('#split-panel');
@@ -8,6 +8,8 @@ export function setupSplitPanel({getSize, download, onPreview}) {
   const map = get('map'), select = get('piece'), across = get('across'), down = get('down');
   const confirm = get('confirm'), undo = get('undo'), modes = get('mode');
   const clearDraft = get('clear'), message = get('message'), axisSelect = get('axis');
+  const restart = get('restart');
+  const steppers = [...get('counts').querySelectorAll('[data-count]')];
   const candidates = [...get('suggestions').querySelectorAll('button')];
   let size, pieces, selected = 0, boundary, locked = true;
   let method = 'suggestions';
@@ -136,7 +138,9 @@ export function setupSplitPanel({getSize, download, onPreview}) {
     }
     updateProposal(fromSync);
     undo.disabled = !history.length;
-    get('output').hidden = !history.length;
+    restart.hidden = pieces.length === 1;
+    get('history-actions').hidden = !history.length;
+    get('output').hidden = pieces.length === 1;
     get('total').textContent = pieces.reduce((sum, item) => sum + item.cols * item.rows, 0) + ' ' + tr('マス');
     get('files').replaceChildren(...groupPieces(pieces).map(group => {
       const row = resultRow(group);
@@ -154,6 +158,11 @@ export function setupSplitPanel({getSize, download, onPreview}) {
     const hasDraft = byBoundary ? boundary !== undefined : across.value !== '1' || down.value !== '1';
     const invalid = !byBoundary && (!across.validity.valid || !down.validity.valid || across.value === '' || down.value === '');
     for (const input of [across, down]) input.setAttribute('aria-invalid', String(!byBoundary && (!input.value || !input.validity.valid)));
+    for (const stepper of steppers) {
+      const input = get(stepper.dataset.count);
+      const limit = Number(stepper.dataset.step) < 0 ? Number(input.min) : Number(input.max);
+      stepper.disabled = input.valueAsNumber === limit;
+    }
     for (const candidate of candidates) candidate.setAttribute('aria-pressed', String(!byBoundary && candidate.dataset.splitCounts === across.value + ',' + down.value));
     get('result').hidden = !hasDraft;
     const results = get('preview');
@@ -200,6 +209,19 @@ export function setupSplitPanel({getSize, download, onPreview}) {
   };
   axisSelect.onchange = () => { boundary = undefined; message.textContent = ''; render(); };
   across.oninput = down.oninput = () => { message.textContent = ''; updateProposal(); };
+  for (const stepper of steppers) {
+    stepper.onclick = () => {
+      if (locked) return;
+      const input = get(stepper.dataset.count);
+      const delta = Number(stepper.dataset.step);
+      const current = Number.isFinite(input.valueAsNumber) ? input.valueAsNumber : 1;
+      const next = delta > 0 ? Math.floor(current) + 1 : Math.ceil(current) - 1;
+      input.value = Math.max(Number(input.min), Math.min(Number(input.max), next));
+      message.textContent = '';
+      updateProposal();
+      if (stepper.disabled && document.activeElement === stepper) input.focus({preventScroll:true});
+    };
+  }
   get('suggestions').onclick = (event) => {
     const candidate = event.target.closest('[data-split-counts]');
     if (!candidate) return;
@@ -217,19 +239,29 @@ export function setupSplitPanel({getSize, download, onPreview}) {
   confirm.onclick = () => {
     const result = proposal();
     if (!result || locked) return;
-    history.push({pieces, selected});
+    history.push({pieces, selected, method});
     pieces = result;
     selectPiece(selected);
     undo.focus({preventScroll:true});
     message.textContent = '分割を確定しました。';
   };
+  restart.onclick = () => {
+    if (pieces.length < 2 || locked) return;
+    history.push({pieces, selected, method});
+    pieces = [wholeTile(size.cols, size.rows)];
+    method = 'suggestions';
+    selectPiece(0);
+    undo.focus({preventScroll:true});
+    message.textContent = 'タイル全体に戻しました。「1つ戻す」で分割を復元できます。';
+  };
   undo.onclick = () => {
     if (!history.length || locked) return;
     const previous = history.pop();
     pieces = previous.pieces;
+    method = previous.method;
     selectPiece(previous.selected);
-    (undo.disabled ? select : undo).focus({preventScroll:true});
-    message.textContent = '直前の分割を取り消しました。';
+    (undo.disabled ? modes.querySelector('[aria-pressed="true"]') : undo).focus({preventScroll:true});
+    message.textContent = '直前の操作を取り消しました。';
   };
   function sync(disabled, reset = false) {
     const next = getSize();

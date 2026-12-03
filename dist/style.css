@@ -124,14 +124,18 @@ body{font-size:16px}.presets{display:grid;grid-template-columns:repeat(3,minmax(
 .split-stage h3{margin:0 0 9px;font-size:17px;color:#283922}
 #split-mode{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:4px;border-radius:6px;background:#edf2e8;margin:0 0 10px}
 #split-fieldset #split-mode button{padding:4px;line-height:1.25}
-.split-output-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
-.split-output-heading h3{margin:0}
 #split-fieldset p,#split-fieldset li{font-size:14px;line-height:1.5}
 #split-fieldset label{display:block;font-weight:600;font-size:14px}
 #split-fieldset select,#split-fieldset input{width:100%;min-width:0;min-height:40px;margin:4px 0 8px;border:1px solid #aeb8a4;border-radius:4px;background:#fff;color:inherit;padding:6px;font:inherit}
 #split-fieldset button:not(.split-piece):not(.split-boundary){min-height:44px;padding:5px 8px;border:1px solid #aeb8a4;border-radius:5px;background:#fff;font-size:14px}
 #split-fieldset button[aria-pressed="true"]:not(.split-piece),#split-fieldset #split-confirm:not(:disabled){background:#42543b;color:#fff}
 :is(#split-counts,.split-actions){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.split-count-stepper{display:grid;grid-template-columns:34px minmax(0,1fr) 34px;margin:4px 0 8px;min-width:0;border:1px solid #aeb8a4;border-radius:5px;background:#fff}
+#split-fieldset .split-count-stepper button{padding:0;border:0;background:#eef2e9;font-weight:700;font-size:17px}
+#split-fieldset .split-count-stepper input{margin:0;padding:2px;border:0;text-align:center;font-size:17px;font-variant-numeric:tabular-nums}
+#split-fieldset .split-count-stepper:has(input[aria-invalid="true"]){border-color:#a24329}
+#split-history-actions{margin:3px 0 10px}
+#split-history-actions:has(#split-restart[hidden]){grid-template-columns:1fr}
 :is(#split-suggestions,#split-boundaries){display:flex;flex-wrap:wrap;gap:5px;margin:8px 0 12px}
 #split-suggestions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 #split-fieldset #split-suggestions button{min-height:56px;padding:7px 9px;text-align:left;line-height:1.35}
