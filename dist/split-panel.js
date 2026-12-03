@@ -1,8 +1,8 @@
-import {tileSpan} from './core.js?v=1.9.0';
-import {wholeTile, splitTile, groupPieces} from './split.js?v=1.9.0';
-import {tr} from './language.js?v=1.9.0';
+import {tileSpan} from './core.js?v=1.9.1';
+import {wholeTile, splitTile, groupPieces} from './split.js?v=1.9.1';
+import {tr} from './language.js?v=1.9.1';
 
-export function setupSplitPanel({getSize, download}) {
+export function setupSplitPanel({getSize, download, onPreview}) {
   const panel = document.querySelector('#split-panel');
   const get = id => panel.querySelector('#split-' + id);
   const map = get('map'), select = get('piece'), across = get('across'), down = get('down');
@@ -110,7 +110,16 @@ export function setupSplitPanel({getSize, download}) {
       results.append(row);
     }
     confirm.disabled = !pending;
+    updatePreview(pending);
   }
+  function updatePreview(pending) {
+    onPreview({
+      pieces,
+      pending: panel.open ? pending : null,
+      selected: panel.open && (pieces.length > 1 || pending) ? pieces[selected] : null
+    });
+  }
+  panel.addEventListener('toggle', () => updatePreview(proposal()));
   function selectPiece(index) {
     selected = index;
     across.value = down.value = 1;

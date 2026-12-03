@@ -145,3 +145,18 @@ body{font-size:16px}.presets{display:grid;grid-template-columns:repeat(3,minmax(
   .header-actions #help-open{padding:4px 5px}
   html[lang="en"] .view-hint::after{content:'Drag to rotate · Pinch to zoom'}
 }
+
+#split-preview-key{position:absolute;z-index:2;left:25px;top:76px;display:flex;flex-wrap:wrap;gap:4px 12px;padding:4px 8px;background:#fffefaeb;border-radius:5px;font-size:14px;pointer-events:none}
+#split-preview-key[hidden]{display:none}
+#split-preview-key span:before{content:'';display:inline-block;width:15px;margin:0 5px 3px 0;border-top:3px solid #12665b}
+#split-key-selected:before{border-color:#205995!important}
+#split-key-draft:before{border-top:3px dashed #b84c15!important}
+@media(max-width:760px){
+  #split-preview-key{top:125px;left:12px;right:auto}
+  .workspace:has(#split-panel[open]) .studio{display:contents}
+  .workspace:has(#split-panel[open]) .viewport{order:-1;position:sticky;top:0;z-index:4;height:clamp(240px,35svh,292px);border-bottom:1px solid var(--line)}
+  .workspace:has(#split-panel[open]) .assembly{order:1}
+  .workspace:has(#split-panel[open]) :is(.view-hint,.viewport-corner){display:none}
+  .workspace:has(#split-panel[open]) #split-preview-key{top:auto;bottom:8px}
+  #split-panel :is(button,input,select){scroll-margin-top:clamp(250px,37svh,305px)}
+}

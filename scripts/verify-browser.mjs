@@ -56,7 +56,7 @@ try{
       const response=await fetch(origin+'/?verify='+version,{signal:AbortSignal.timeout(10000),cache:'no-store'});
       return response.ok&&(await response.text()).includes('v'+version);
     },'published version '+version,180000);
-    for(const file of ['typography.css','changelog.html','changelog.css','history-dialog.js','history-dialog.css','formats.js','app.js','core.js','settings.js','split.js','split-panel.js','language.js','export-worker.js','solid.js','style.css','assets/corner.stl','assets/edge.stl','assets/center.stl','assets/v2/corner.stl','assets/v2/edge.stl','assets/v2/center.stl','assets/v3/corner.stl','assets/v3/edge.stl','assets/v3/center.stl','vendor/manifold.wasm']){
+    for(const file of ['typography.css','changelog.html','changelog.css','history-dialog.js','history-dialog.css','formats.js','app.js','core.js','settings.js','split.js','split-panel.js','split-preview.js','language.js','export-worker.js','solid.js','style.css','assets/corner.stl','assets/edge.stl','assets/center.stl','assets/v2/corner.stl','assets/v2/edge.stl','assets/v2/center.stl','assets/v3/corner.stl','assets/v3/edge.stl','assets/v3/center.stl','vendor/manifold.wasm']){
       const response=await fetch(origin+'/'+file+'?v='+version,{signal:AbortSignal.timeout(15000),cache:'no-store'});
       assert.equal(response.status,200,'published '+file);
       const digest=buffer=>createHash('sha256').update(buffer).digest('hex');
@@ -340,13 +340,18 @@ try{
   const setField = (id, value, event='input') => evaluate(`{const field=document.querySelector('#${id}');field.value=${JSON.stringify(value)};field.dispatchEvent(new Event('${event}',{bubbles:true}));}`);
   const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
   const counts = () => evaluate("[...document.querySelectorAll('#split-files li')].map(row=>[row.dataset.size,Number(row.dataset.count)])");
+  const previewLayers = () => evaluate("window.__tileformScene.getObjectByName('tile-split').children.map(layer=>layer.name)");
+  assert.equal(await evaluate("document.querySelector('#split-panel').nextElementSibling.id"),'advanced-settings');
   await setField('rows','8');
   await setField('cols','12');
   await click('#split-panel>summary');
   await click('[data-split-counts="3,1"]');
+  assert.deepEqual(await previewLayers(),['selected','draft']);
+  assert.equal(await evaluate("document.querySelector('#split-key-draft').hidden"),false);
   assert.match(await evaluate("document.querySelector('#split-preview').textContent"),/4 × 8.*31.2 × 63.2 mm.*3/);
   await click('#split-confirm');
   assert.deepEqual(await counts(),[['4,8',3]]);
+  assert.deepEqual(await previewLayers(),['confirmed','selected']);
   await setField('split-piece','1','change');
   await setField('split-mode','boundary','change');
   await setField('split-axis','y','change');
@@ -359,6 +364,15 @@ try{
   })()`);
   await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...cut});
   await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...cut});
+  assert.deepEqual(await previewLayers(),['confirmed','selected','draft']);
+  const draftExtent = await evaluate(`(()=>{
+    const draft=window.__tileformScene.getObjectByName('tile-split').getObjectByName('draft');
+    draft.geometry.computeBoundingBox();
+    const {min,max}=draft.geometry.boundingBox;
+    return [min.x, Math.round(min.y), max.x, Math.round(max.y)];
+  })()`);
+  assert.ok(draftExtent[2] > 14 && draftExtent[2] <= 16);
+  assert.deepEqual([draftExtent[0],Math.abs(draftExtent[1]),draftExtent[3]],[-16,0,0]);
   assert.match(await evaluate("document.querySelector('#split-preview').textContent"),/4 × 4.*31.2 × 31.2 mm.*2/);
   await click('#split-confirm');
   assert.deepEqual(await counts(),[['4,8',2],['4,4',2]]);
@@ -366,6 +380,7 @@ try{
   assert.deepEqual(await evaluate("[...document.querySelectorAll('#split-map .split-piece')].map(piece=>piece.style.gridColumnStart)"),['1','5','5','9']);
   await click('#split-undo');
   assert.deepEqual(await counts(),[['4,8',3]]);
+  assert.deepEqual(await previewLayers(),['confirmed','selected']);
   assert.equal(await evaluate("document.querySelector('#split-piece').value"),'1');
   await setField('split-mode','counts','change');
   await setField('split-down','2');
@@ -401,6 +416,8 @@ try{
     const rect=line.getBoundingClientRect();
     return {x:rect.x+rect.width/2,y:rect.y+rect.height/2};
   })()`);
+  assert.equal(await evaluate("getComputedStyle(document.querySelector('.viewport')).position"),'sticky');
+  assert.ok(Math.abs(await evaluate("document.querySelector('.viewport').getBoundingClientRect().top"))<=1);
   await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[tap]});
   await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   await poll(()=>evaluate("!document.querySelector('#split-confirm').disabled"),'touch boundary selection');
@@ -418,6 +435,8 @@ try{
   await click('#language-toggle');
   assert.equal(await evaluate('document.documentElement.lang'),'ja');
   assert.deepEqual(await counts(),[['5,4',4]]);
+  await click('#split-panel>summary');
+  await poll(async()=>(await previewLayers()).join(',')==='confirmed','closed panel keeps confirmed cuts');
   await evaluate("localStorage.setItem('tileform.settings.v1','broken JSON')");
   await reloadReady('corrupt settings fallback');
   assert.equal(await evaluate("document.querySelector('#project-name').textContent"),'Tile_2×4');
@@ -435,7 +454,7 @@ try{
   }
   const beforeHistory=await evaluate("({url:location.href,name:document.querySelector('#project-name').textContent,scroll:document.querySelector('#help').scrollTop})");
   await evaluate("document.querySelector('.help-history a').click()");
-  await poll(()=>evaluate("document.querySelector('#history-dialog').open && document.querySelectorAll('#history-dialog .release').length===22"),'history popup');
+  await poll(()=>evaluate("document.querySelector('#history-dialog').open && document.querySelectorAll('#history-dialog .release').length===23"),'history popup');
   assert.equal(await evaluate("document.querySelector('#help').open"),false);
   assert.equal(await evaluate("location.href"),beforeHistory.url);
   assert.equal(await evaluate("document.querySelector('#project-name').textContent"),beforeHistory.name);
@@ -453,7 +472,7 @@ try{
   await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
   await poll(()=>evaluate("document.querySelector('#help').open && !document.querySelector('#history-dialog').open"),'escape returns to help');
   await send('Page.navigate',{url:origin+'/changelog.html'});
-  await poll(()=>evaluate("document.querySelectorAll('.release').length===22"),'release history');
+  await poll(()=>evaluate("document.querySelectorAll('.release').length===23"),'release history');
   assert.equal(await evaluate("document.querySelector('.release-version').textContent"),'v'+version);
   assert.equal(await evaluate("[...document.querySelectorAll('time')].every(t=>!Number.isNaN(Date.parse(t.dateTime))&&/\\d{4}\\/\\d{2}\\/\\d{2} \\d{2}:\\d{2}/.test(t.textContent))"),true);
   for(const width of [320,390,1280]){

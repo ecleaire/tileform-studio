@@ -1,10 +1,11 @@
-import './history-dialog.js?v=1.9.0';
-import {setupSplitPanel} from './split-panel.js?v=1.9.0';
-import {tr, setupLanguage} from './language.js?v=1.9.0';
+import './history-dialog.js?v=1.9.1';
+import {setupSplitPanel} from './split-panel.js?v=1.9.1';
+import {drawSplitPreview} from './split-preview.js?v=1.9.1';
+import {tr, setupLanguage} from './language.js?v=1.9.1';
 import * as THREE from 'three';
 import {OrbitControls} from './vendor/OrbitControls.js';
-import {placements,parseSTL,PITCH,HEIGHT,stepSize,maxTileSize,tileSpan} from './core.js?v=1.9.0';
-import {DEFAULT_SETTINGS,SETTINGS_KEY,readSettings,writeSettings} from './settings.js?v=1.9.0';
+import {placements,parseSTL,PITCH,HEIGHT,stepSize,maxTileSize,tileSpan} from './core.js?v=1.9.1';
+import {DEFAULT_SETTINGS,SETTINGS_KEY,readSettings,writeSettings} from './settings.js?v=1.9.1';
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
 let restored;try{restored=readSettings(localStorage);}catch{restored={...DEFAULT_SETTINGS};}
 const state={...restored,explode:false,view:'iso'},sources={},geometries={},outlines={},materials={},meshes=[];
@@ -21,7 +22,17 @@ const platePresets=[
 ];
 const colors={corner:0xe5bc5d,edge:0xacc1ae,center:0xd78d6b};
 const outlineMaterial=new THREE.LineBasicMaterial({color:0x3c4650,transparent:true,opacity:.45,depthWrite:false});
-let scene,camera,renderer,controls,group,dimensions,plate,zoomSpan=40,activeExport,loaded=false,busy=false;
+let scene,camera,renderer,controls,group,dimensions,plate,splitLayer,splitPreview,zoomSpan=40,activeExport,loaded=false,busy=false;
+const previewGap = () => state.explode ? 2.4 : 0;
+const compactPreview = () => matchMedia('(max-width:760px)').matches && $('#split-panel').open;
+function refreshSplitPreview(){
+  if(!splitLayer||!splitPreview)return;
+  drawSplitPreview(splitLayer,{...state,gap:previewGap()},splitPreview);
+  $('#split-key-confirmed').hidden=splitPreview.pieces.length<2;
+  $('#split-key-selected').hidden=!splitPreview.selected;
+  $('#split-key-draft').hidden=!splitPreview.pending;
+  $('#split-preview-key').hidden=!splitLayer.children.length;
+}
 const floorToggle=$('#floor-toggle');
 function updateFloorVisibility(){
   if(plate)plate.visible=state.showFloor;
@@ -41,6 +52,7 @@ function init(){
   const wrap=$('#canvas-wrap');renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setClearColor(0,0);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;wrap.prepend(renderer.domElement);renderer.domElement.setAttribute('aria-label','自動配置されたタイルの3Dモデル');renderer.domElement.setAttribute('role','img');
   scene=new THREE.Scene();lighting(scene);camera=new THREE.OrthographicCamera(-40,40,40,-40,.1,10000);camera.up.set(0,0,1);controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;controls.dampingFactor=.09;controls.screenSpacePanning=true;controls.addEventListener('change',updateLabelScales);controls.minZoom=.2;controls.maxZoom=10;controls.target.set(0,0,1);
   group=new THREE.Group();scene.add(group);dimensions=new THREE.Group();scene.add(dimensions);
+  splitLayer=new THREE.Group();splitLayer.name='tile-split';scene.add(splitLayer);
   plate=new THREE.Group();scene.add(plate);updatePlate();updateFloorVisibility();
   new ResizeObserver(()=>{resize();if(loaded)fit();}).observe(wrap);resize();setView('iso');
   renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera);});
@@ -70,7 +82,7 @@ function updateLabelScales(){
     sprite.position.copy(projected.unproject(camera));
   }
 }
-function resize(){if(!renderer)return;const wrap=$('#canvas-wrap'),w=wrap.clientWidth,h=wrap.clientHeight;if(!w||!h)return;renderer.setSize(w,h);camera.left=-zoomSpan*w/h;camera.right=zoomSpan*w/h;camera.top=zoomSpan;camera.bottom=-zoomSpan;camera.updateProjectionMatrix();updateLabelScales();}
+function resize(){if(!renderer)return;const wrap=$('#canvas-wrap'),w=wrap.clientWidth,h=wrap.clientHeight;if(!w||!h)return;const compact=compactPreview(),offset=compact?zoomSpan*.24:0;dimensions.visible=!compact;renderer.setSize(w,h);camera.left=-zoomSpan*w/h;camera.right=zoomSpan*w/h;camera.top=zoomSpan+offset;camera.bottom=-zoomSpan+offset;camera.updateProjectionMatrix();updateLabelScales();}
 function setView(view){state.view=view;$$('[data-view]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.view===view)));const dist=1800;if(view==='top'){camera.position.set(0,-.001,dist);camera.up.set(0,1,0);}else if(view==='bottom'){camera.position.set(0,.001,-dist);camera.up.set(0,1,0);}else{camera.position.set(1000,-1400,1650);camera.up.set(0,0,1);}controls.target.set(0,0,1);camera.lookAt(controls.target);controls.update();if(loaded)fit();}
 function fit(){
   if(!group.children.length)return;
@@ -84,7 +96,8 @@ function fit(){
   }
   const wrap=$('#canvas-wrap'),w=wrap.clientWidth,h=wrap.clientHeight,aspect=w/h;
   // Frame the tile itself; leave room for the view controls and dimension labels.
-  const safeWidth=Math.max(80,w-(w<600?80:200)),safeHeight=Math.max(80,h-(w<600?240:180));
+  const compact=compactPreview();
+  const safeWidth=Math.max(80,w-(compact?36:w<600?80:200)),safeHeight=Math.max(70,h-(compact?174:w<600?240:180));
   zoomSpan=Math.max(4,halfWidth/aspect*w/safeWidth,halfHeight*h/safeHeight)*1.05;
   resize();controls.update();
 }
@@ -95,7 +108,7 @@ function dimensionLines(){clear(dimensions);const w=span(state.cols),h=span(stat
   add([-w/2,y,0],[w/2,y,0]);add([-w/2,y-1,0],[-w/2,y+1,0]);add([w/2,y-1,0],[w/2,y+1,0]);add([x,-h/2,0],[x,h/2,0]);add([x-1,-h/2,0],[x+1,-h/2,0]);add([x-1,h/2,0],[x+1,h/2,0]);
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));const l=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0x526149,transparent:true,opacity:.95}));l.userData.owned=true;dimensions.add(l);label(`横 ${state.cols}マス, ${w} mm`,new THREE.Vector3(0,y,0));label(`縦 ${state.rows}マス, ${h} mm`,new THREE.Vector3(x+3,0,0),'right');}
 function assemble(){
-  clear(group);meshes.length=0;const parts=placements(state.rows,state.cols),gap=state.explode?2.4:0;
+  clear(group);meshes.length=0;const parts=placements(state.rows,state.cols),gap=previewGap();
   for(const p of parts){const m=new THREE.Mesh(geometries[p.type],state.color?materials[p.type]:materials.single);m.rotation.z=p.q*Math.PI/2;m.position.set((p.c-(state.cols-1)/2)*(8+gap),((state.rows-1)/2-p.r)*(8+gap),0);m.userData.type=p.type;m.add(new THREE.LineSegments(outlines[p.type],outlineMaterial));group.add(m);meshes.push(m);}
   dimensionLines();$('#project-name').textContent=`Tile_${state.rows}×${state.cols}`;$('#size-mm').innerHTML=`<span>横 ${state.cols}マス, ${span(state.cols)} mm</span><span>縦 ${state.rows}マス, ${span(state.rows)} mm</span>`;$('#size-note').textContent=`横 × 縦 · 厚さ ${state.rows>2&&state.cols>2?'3.15':'3.12'} mm`;$('#total').textContent=parts.length;for(const type of ['corner','edge','center'])$(`#count-${type}`).textContent=parts.filter(p=>p.type===type).length;$('#model-status').textContent=`${state.rows} × ${state.cols} · ${state.modelVersion} · 自動配置済み`;
   updatePlateStatus();
@@ -172,7 +185,11 @@ $('#plate-max').onclick=()=>{
 };
 $('#plate-preset').onchange=e=>{const preset=platePresets.find(p=>p[0]===e.target.value);if(preset){$('#plate-width').value=preset[2];$('#plate-depth').value=preset[3];}applyPlateInput();};
 $$('#plate-width,#plate-depth').forEach(input=>input.addEventListener('input',()=>{$('#plate-preset').value='custom';applyPlateInput();}));
-const syncSplit = setupSplitPanel({getSize:()=>({rows:state.rows,cols:state.cols,modelVersion:state.modelVersion}),download:piece=>exportSTL('stl',piece)});
+const syncSplit = setupSplitPanel({
+  getSize:()=>({rows:state.rows,cols:state.cols,modelVersion:state.modelVersion}),
+  download:piece=>exportSTL('stl',piece),
+  onPreview:preview=>{splitPreview=preview;refreshSplitPreview();}
+});
 function applyInput(){const rows=Number($('#rows').value),cols=Number($('#cols').value);try{placements(rows,cols);$('#input-error').textContent='';state.rows=rows;state.cols=cols;saveSettings();if(loaded){assemble();fit();}$$('#export,[data-export-format]').forEach(el=>{el.disabled=!loaded||busy;});syncSplit(!loaded||busy);}catch(e){$('#input-error').textContent=e.message;syncSplit(true);$$('#export,[data-export-format]').forEach(el=>{el.disabled=true;});}}
 function setSizeInputLocked(locked){$$('#rows,#cols,.stepper button,[data-size],#plate-max,#settings-reset,#model-version').forEach(el=>{el.disabled=locked;});$('#plate-max').disabled=locked||Boolean($('#plate-error').textContent);}
 function showExportProgress(progress){
@@ -189,7 +206,7 @@ async function exportSTL(format='stl', piece=state){
   $('#export-progress').hidden=false;$('#export-cancel').hidden=false;showExportProgress({value:0,stage:'準備中'});$('#export-status').textContent='';
   try{
     const result=await new Promise((resolve,reject)=>{
-      job.reject=reject;job.worker=new Worker(new URL('./export-worker.js?v=1.9.0',import.meta.url),{type:'module'});
+      job.reject=reject;job.worker=new Worker(new URL('./export-worker.js?v=1.9.1',import.meta.url),{type:'module'});
       job.worker.onmessage=({data})=>{if(activeExport!==job)return;if(data.progress)showExportProgress(data.progress);if(data.error)reject(new Error(data.error));if(data.result)resolve(data.result);};
       job.worker.onerror=e=>reject(new Error(e.message||'出力処理を開始できませんでした。'));job.worker.postMessage({sources,rows,cols,modelVersion,format});
     });
@@ -232,7 +249,7 @@ $$('.rgb-inputs input').forEach(input=>input.addEventListener('input',()=>{
 }));
 $$('[data-color]').forEach(button=>button.onclick=()=>setModelColor(button.dataset.color));
 setModelColor(state.modelColor);
-$('#color-toggle').onchange=e=>{state.color=e.target.checked;saveSettings();for(const m of meshes)m.material=state.color?materials[m.userData.type]:materials.single;};$('#explode-toggle').onchange=e=>{state.explode=e.target.checked;if(loaded){assemble();fit();}};$$('[data-view]').forEach(b=>b.onclick=()=>{if(loaded)setView(b.dataset.view);});$('#fit').onclick=()=>{if(loaded)fit();};$('#zoom-in').onclick=()=>{if(camera){camera.zoom=Math.min(10,camera.zoom*1.2);camera.updateProjectionMatrix();updateLabelScales();}};$('#zoom-out').onclick=()=>{if(camera){camera.zoom=Math.max(.2,camera.zoom/1.2);camera.updateProjectionMatrix();updateLabelScales();}};$('#export').onclick=()=>exportSTL('stl');$$('[data-export-format]').forEach(button=>button.onclick=()=>exportSTL(button.dataset.exportFormat));
+$('#color-toggle').onchange=e=>{state.color=e.target.checked;saveSettings();for(const m of meshes)m.material=state.color?materials[m.userData.type]:materials.single;};$('#explode-toggle').onchange=e=>{state.explode=e.target.checked;if(loaded){assemble();refreshSplitPreview();fit();}};$$('[data-view]').forEach(b=>b.onclick=()=>{if(loaded)setView(b.dataset.view);});$('#fit').onclick=()=>{if(loaded)fit();};$('#zoom-in').onclick=()=>{if(camera){camera.zoom=Math.min(10,camera.zoom*1.2);camera.updateProjectionMatrix();updateLabelScales();}};$('#zoom-out').onclick=()=>{if(camera){camera.zoom=Math.max(.2,camera.zoom/1.2);camera.updateProjectionMatrix();updateLabelScales();}};$('#export').onclick=()=>exportSTL('stl');$$('[data-export-format]').forEach(button=>button.onclick=()=>exportSTL(button.dataset.exportFormat));
 $('#settings-reset').onclick=()=>{
   if(busy)return;Object.assign(state,DEFAULT_SETTINGS,{explode:false,view:'iso'});
   updateFloorVisibility();syncSplit(!loaded,true);
@@ -244,7 +261,7 @@ setupLanguage(()=>{syncSplit(!loaded||busy||Boolean($('#input-error').textConten
 try{
   init();await Promise.all(['v4','v3.2','v2'].flatMap(version=>['corner','edge','center'].map(async type=>{
     const path=version==='v4'?'./assets/':version==='v3.2'?'./assets/v3/':'./assets/v2/';
-    const res=await fetch(path+type+'.stl?v=1.9.0');if(!res.ok)throw new Error('STLを読み込めませんでした。');
+    const res=await fetch(path+type+'.stl?v=1.9.1');if(!res.ok)throw new Error('STLを読み込めませんでした。');
     const source=parseSTL(await res.arrayBuffer(),type,version),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(source.positions,3));g.computeVertexNormals();addReliefColors(g);
     sourceSets[version][type]=source;geometrySets[version][type]=g;outlineSets[version][type]=new THREE.EdgesGeometry(g,30);
   })));

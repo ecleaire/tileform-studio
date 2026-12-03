@@ -1,4 +1,7 @@
 const english = {
+  "確定した分割": "Confirmed cuts",
+  "選択中": "Selected piece",
+  "分割案": "Proposed cuts",
   "造形範囲に収まる最大サイズにする": "Fit the largest tile to the build area",
   "その他の形式でダウンロード": "Other download formats",
   "開発中の早期アクセス機能です。": "Early access feature.",
@@ -7,7 +10,7 @@ const english = {
   "確定後のサイズと個数（横 × 縦）": "Resulting size (width × height) and quantity",
   "Tileform — タイルパーツ設計スタジオ": "Tileform — Tile Design Studio",
   "Tileform ホーム": "Tileform home",
-  "バージョン 1.9.0": "Version 1.9.0",
+  "バージョン 1.9.1": "Version 1.9.1",
   "ブラウザでつくる、小さなCAD。": "Tile design in your browser",
   "使い方": "Help",
   "サイズを決める": "Set the size",
