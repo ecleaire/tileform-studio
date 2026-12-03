@@ -1,6 +1,6 @@
-import {tileSpan} from './core.js?v=1.9.1';
-import {wholeTile, splitTile, groupPieces} from './split.js?v=1.9.1';
-import {tr} from './language.js?v=1.9.1';
+import {tileSpan} from './core.js?v=1.9.2';
+import {wholeTile, splitTile, groupPieces} from './split.js?v=1.9.2';
+import {tr} from './language.js?v=1.9.2';
 
 export function setupSplitPanel({getSize, download, onPreview}) {
   const panel = document.querySelector('#split-panel');
@@ -26,7 +26,7 @@ export function setupSplitPanel({getSize, download, onPreview}) {
     return splitTile(pieces, select.value, get('axis').value === 'x' ? [boundary] : 1,
       get('axis').value === 'y' ? [boundary] : 1);
   }
-  function render() {
+  function render(fromSync = false) {
     const piece = pieces[selected];
     const byBoundary = mode.value === 'boundary';
     get('counts').hidden = byBoundary;
@@ -79,7 +79,7 @@ export function setupSplitPanel({getSize, download, onPreview}) {
       }
       if (!controls.childElementCount) controls.textContent = tr('この方向では分割できません。');
     }
-    updateProposal();
+    updateProposal(fromSync);
     undo.disabled = !history.length;
     get('output').hidden = !history.length;
     get('total').textContent = pieces.reduce((sum, item) => sum + item.cols * item.rows, 0) + ' ' + tr('マス');
@@ -94,7 +94,7 @@ export function setupSplitPanel({getSize, download, onPreview}) {
       return row;
     }));
   }
-  function updateProposal() {
+  function updateProposal(fromSync = false) {
     const pending = proposal();
     const results = get('preview');
     results.replaceChildren();
@@ -110,14 +110,14 @@ export function setupSplitPanel({getSize, download, onPreview}) {
       results.append(row);
     }
     confirm.disabled = !pending;
-    updatePreview(pending);
+    updatePreview(pending, fromSync);
   }
-  function updatePreview(pending) {
+  function updatePreview(pending, fromSync = false) {
     onPreview({
       pieces,
       pending: panel.open ? pending : null,
       selected: panel.open && (pieces.length > 1 || pending) ? pieces[selected] : null
-    });
+    }, fromSync);
   }
   panel.addEventListener('toggle', () => updatePreview(proposal()));
   function selectPiece(index) {
@@ -132,7 +132,7 @@ export function setupSplitPanel({getSize, download, onPreview}) {
   };
   mode.onchange = () => { boundary = undefined; render(); };
   get('axis').onchange = () => { boundary = undefined; render(); };
-  across.oninput = down.oninput = updateProposal;
+  across.oninput = down.oninput = () => updateProposal();
   get('suggestions').onclick = (event) => {
     const candidate = event.target.closest('[data-split-counts]');
     if (!candidate) return;
@@ -167,7 +167,7 @@ export function setupSplitPanel({getSize, download, onPreview}) {
     }
     size = next;
     locked = disabled;
-    render();
+    render(true);
   }
   return sync;
 }

@@ -1,11 +1,11 @@
-import './history-dialog.js?v=1.9.1';
-import {setupSplitPanel} from './split-panel.js?v=1.9.1';
-import {drawSplitPreview} from './split-preview.js?v=1.9.1';
-import {tr, setupLanguage} from './language.js?v=1.9.1';
+import './history-dialog.js?v=1.9.2';
+import {setupSplitPanel} from './split-panel.js?v=1.9.2';
+import {drawSplitPreview} from './split-preview.js?v=1.9.2';
+import {tr, setupLanguage} from './language.js?v=1.9.2';
 import * as THREE from 'three';
 import {OrbitControls} from './vendor/OrbitControls.js';
-import {placements,parseSTL,PITCH,HEIGHT,stepSize,maxTileSize,tileSpan} from './core.js?v=1.9.1';
-import {DEFAULT_SETTINGS,SETTINGS_KEY,readSettings,writeSettings} from './settings.js?v=1.9.1';
+import {placements,parseSTL,PITCH,HEIGHT,stepSize,maxTileSize,tileSpan} from './core.js?v=1.9.2';
+import {DEFAULT_SETTINGS,SETTINGS_KEY,readSettings,writeSettings} from './settings.js?v=1.9.2';
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
 let restored;try{restored=readSettings(localStorage);}catch{restored={...DEFAULT_SETTINGS};}
 const state={...restored,explode:false,view:'iso'},sources={},geometries={},outlines={},materials={},meshes=[];
@@ -108,9 +108,35 @@ function dimensionLines(){clear(dimensions);const w=span(state.cols),h=span(stat
   add([-w/2,y,0],[w/2,y,0]);add([-w/2,y-1,0],[-w/2,y+1,0]);add([w/2,y-1,0],[w/2,y+1,0]);add([x,-h/2,0],[x,h/2,0]);add([x-1,-h/2,0],[x+1,-h/2,0]);add([x-1,h/2,0],[x+1,h/2,0]);
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));const l=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:0x526149,transparent:true,opacity:.95}));l.userData.owned=true;dimensions.add(l);label(`横 ${state.cols}マス, ${w} mm`,new THREE.Vector3(0,y,0));label(`縦 ${state.rows}マス, ${h} mm`,new THREE.Vector3(x+3,0,0),'right');}
 function assemble(){
-  clear(group);meshes.length=0;const parts=placements(state.rows,state.cols),gap=previewGap();
-  for(const p of parts){const m=new THREE.Mesh(geometries[p.type],state.color?materials[p.type]:materials.single);m.rotation.z=p.q*Math.PI/2;m.position.set((p.c-(state.cols-1)/2)*(8+gap),((state.rows-1)/2-p.r)*(8+gap),0);m.userData.type=p.type;m.add(new THREE.LineSegments(outlines[p.type],outlineMaterial));group.add(m);meshes.push(m);}
-  dimensionLines();$('#project-name').textContent=`Tile_${state.rows}×${state.cols}`;$('#size-mm').innerHTML=`<span>横 ${state.cols}マス, ${span(state.cols)} mm</span><span>縦 ${state.rows}マス, ${span(state.rows)} mm</span>`;$('#size-note').textContent=`横 × 縦 · 厚さ ${state.rows>2&&state.cols>2?'3.15':'3.12'} mm`;$('#total').textContent=parts.length;for(const type of ['corner','edge','center'])$(`#count-${type}`).textContent=parts.filter(p=>p.type===type).length;$('#model-status').textContent=`${state.rows} × ${state.cols} · ${state.modelVersion} · 自動配置済み`;
+  clear(group);
+  meshes.length=0;
+  const pieces=splitPreview.pieces, pitch=PITCH+previewGap();
+  const counts={corner:0,edge:0,center:0};
+  for(const piece of pieces){
+    for(const part of placements(piece.rows,piece.cols)){
+      const material=state.color?materials[part.type]:materials.single;
+      const mesh=new THREE.Mesh(geometries[part.type],material);
+      mesh.rotation.z=part.q*Math.PI/2;
+      mesh.position.set(
+        (piece.x+part.c-(state.cols-1)/2)*pitch,
+        ((state.rows-1)/2-piece.y-part.r)*pitch,
+        0
+      );
+      mesh.userData.type=part.type;
+      mesh.add(new THREE.LineSegments(outlines[part.type],outlineMaterial));
+      group.add(mesh);
+      meshes.push(mesh);
+      counts[part.type]++;
+    }
+  }
+  const thickness=counts.center?'3.15':'3.12';
+  dimensionLines();
+  $('#project-name').textContent=`Tile_${state.rows}×${state.cols}`;
+  $('#size-mm').innerHTML=`<span>横 ${state.cols}マス, ${span(state.cols)} mm</span><span>縦 ${state.rows}マス, ${span(state.rows)} mm</span>`;
+  $('#size-note').textContent=`横 × 縦 · 厚さ ${thickness} mm`;
+  $('#total').textContent=meshes.length;
+  for(const [type,count] of Object.entries(counts))$(`#count-${type}`).textContent=count;
+  $('#model-status').textContent=`${state.rows} × ${state.cols} · ${state.modelVersion} · 自動配置済み`;
   updatePlateStatus();
   $$('[data-size]').forEach(b=>b.classList.toggle('active',b.dataset.size===`${state.rows},${state.cols}`));
 }
@@ -188,9 +214,14 @@ $$('#plate-width,#plate-depth').forEach(input=>input.addEventListener('input',()
 const syncSplit = setupSplitPanel({
   getSize:()=>({rows:state.rows,cols:state.cols,modelVersion:state.modelVersion}),
   download:piece=>exportSTL('stl',piece),
-  onPreview:preview=>{splitPreview=preview;refreshSplitPreview();}
+  onPreview:(preview,fromSync)=>{
+    const layoutChanged=splitPreview?.pieces!==preview.pieces;
+    splitPreview=preview;
+    if(loaded&&layoutChanged&&!fromSync)assemble();
+    refreshSplitPreview();
+  }
 });
-function applyInput(){const rows=Number($('#rows').value),cols=Number($('#cols').value);try{placements(rows,cols);$('#input-error').textContent='';state.rows=rows;state.cols=cols;saveSettings();if(loaded){assemble();fit();}$$('#export,[data-export-format]').forEach(el=>{el.disabled=!loaded||busy;});syncSplit(!loaded||busy);}catch(e){$('#input-error').textContent=e.message;syncSplit(true);$$('#export,[data-export-format]').forEach(el=>{el.disabled=true;});}}
+function applyInput(){const rows=Number($('#rows').value),cols=Number($('#cols').value);try{placements(rows,cols);$('#input-error').textContent='';state.rows=rows;state.cols=cols;saveSettings();syncSplit(!loaded||busy);if(loaded){assemble();fit();}$$('#export,[data-export-format]').forEach(el=>{el.disabled=!loaded||busy;});}catch(e){$('#input-error').textContent=e.message;syncSplit(true);$$('#export,[data-export-format]').forEach(el=>{el.disabled=true;});}}
 function setSizeInputLocked(locked){$$('#rows,#cols,.stepper button,[data-size],#plate-max,#settings-reset,#model-version').forEach(el=>{el.disabled=locked;});$('#plate-max').disabled=locked||Boolean($('#plate-error').textContent);}
 function showExportProgress(progress){
   const value=Math.max(0,Math.min(1,progress.value));
@@ -206,7 +237,7 @@ async function exportSTL(format='stl', piece=state){
   $('#export-progress').hidden=false;$('#export-cancel').hidden=false;showExportProgress({value:0,stage:'準備中'});$('#export-status').textContent='';
   try{
     const result=await new Promise((resolve,reject)=>{
-      job.reject=reject;job.worker=new Worker(new URL('./export-worker.js?v=1.9.1',import.meta.url),{type:'module'});
+      job.reject=reject;job.worker=new Worker(new URL('./export-worker.js?v=1.9.2',import.meta.url),{type:'module'});
       job.worker.onmessage=({data})=>{if(activeExport!==job)return;if(data.progress)showExportProgress(data.progress);if(data.error)reject(new Error(data.error));if(data.result)resolve(data.result);};
       job.worker.onerror=e=>reject(new Error(e.message||'出力処理を開始できませんでした。'));job.worker.postMessage({sources,rows,cols,modelVersion,format});
     });
@@ -261,7 +292,7 @@ setupLanguage(()=>{syncSplit(!loaded||busy||Boolean($('#input-error').textConten
 try{
   init();await Promise.all(['v4','v3.2','v2'].flatMap(version=>['corner','edge','center'].map(async type=>{
     const path=version==='v4'?'./assets/':version==='v3.2'?'./assets/v3/':'./assets/v2/';
-    const res=await fetch(path+type+'.stl?v=1.9.1');if(!res.ok)throw new Error('STLを読み込めませんでした。');
+    const res=await fetch(path+type+'.stl?v=1.9.2');if(!res.ok)throw new Error('STLを読み込めませんでした。');
     const source=parseSTL(await res.arrayBuffer(),type,version),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(source.positions,3));g.computeVertexNormals();addReliefColors(g);
     sourceSets[version][type]=source;geometrySets[version][type]=g;outlineSets[version][type]=new THREE.EdgesGeometry(g,30);
   })));
