@@ -1,4 +1,6 @@
 const english = {
+  "先行機能": "Early access",
+  "分割機能は試験公開中です。今後、操作や表示が変わることがあります。": "Tile splitting is in early access. Controls and display may change.",
   "分割する範囲": "What to split",
   "タイル全体": "Whole tile",
   "数で分割": "By count",
@@ -31,7 +33,7 @@ const english = {
   "確定後のサイズと個数（横 × 縦）": "Resulting size (width × height) and quantity",
   "Tileform — タイルパーツ設計スタジオ": "Tileform — Tile Design Studio",
   "Tileform ホーム": "Tileform home",
-  "バージョン 1.9.5": "Version 1.9.5",
+  "バージョン 1.9.6": "Version 1.9.6",
   "ブラウザでつくる、小さなCAD。": "Tile design in your browser",
   "使い方": "Help",
   "サイズを決める": "Set the size",

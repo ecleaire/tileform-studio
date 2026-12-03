@@ -1,6 +1,6 @@
-import {tileSpan} from './core.js?v=1.9.5';
-import {wholeTile, splitTile, groupPieces} from './split.js?v=1.9.5';
-import {tr} from './language.js?v=1.9.5';
+import {tileSpan} from './core.js?v=1.9.6';
+import {wholeTile, splitTile, groupPieces} from './split.js?v=1.9.6';
+import {tr} from './language.js?v=1.9.6';
 
 export function setupSplitPanel({getSize, download, onPreview}) {
   const panel = document.querySelector('#split-panel');
@@ -14,8 +14,29 @@ export function setupSplitPanel({getSize, download, onPreview}) {
   const history = [];
 
   const dimensions = ({cols, rows}) => cols + ' × ' + rows;
-  const describe = (piece) => dimensions(piece) + ' · ' +
+  const physicalSize = (piece) =>
     tileSpan(piece.cols, size.modelVersion) + ' × ' + tileSpan(piece.rows, size.modelVersion) + ' mm';
+  const describe = (piece) => dimensions(piece) + ' · ' + physicalSize(piece);
+  function resultRow(group) {
+    const row = document.createElement('li');
+    const details = document.createElement('div');
+    details.className = 'split-measurements';
+    const size = document.createElement('strong');
+    size.className = 'split-result-size';
+    size.textContent = dimensions(group);
+    const millimeters = document.createElement('span');
+    millimeters.className = 'split-result-mm';
+    millimeters.textContent = physicalSize(group);
+    const quantity = document.createElement('span');
+    quantity.className = 'split-result-quantity';
+    quantity.textContent = tr('印刷数') + ' ' + group.count;
+    details.append(size, ' ', millimeters);
+    const meta = document.createElement('div');
+    meta.className = 'split-result-meta';
+    meta.append(details, ' ', quantity);
+    row.append(meta);
+    return row;
+  }
   const button = (label, onClick) => {
     const element = document.createElement('button');
     element.type = 'button';
@@ -118,10 +139,9 @@ export function setupSplitPanel({getSize, download, onPreview}) {
     get('output').hidden = !history.length;
     get('total').textContent = pieces.reduce((sum, item) => sum + item.cols * item.rows, 0) + ' ' + tr('マス');
     get('files').replaceChildren(...groupPieces(pieces).map(group => {
-      const row = document.createElement('li');
+      const row = resultRow(group);
       row.dataset.size = group.cols + ',' + group.rows;
       row.dataset.count = group.count;
-      row.append(describe(group) + ' · ' + tr('印刷数') + ' ' + group.count);
       const exportButton = button(tr('STLをダウンロード'), () => download(group));
       exportButton.disabled = locked;
       row.append(exportButton);
@@ -140,9 +160,7 @@ export function setupSplitPanel({getSize, download, onPreview}) {
     results.replaceChildren();
     if (pending) {
       for (const group of groupPieces(pending)) {
-        const row = document.createElement('li');
-        row.textContent = describe(group) + ' · ' + tr('印刷数') + ' ' + group.count;
-        results.append(row);
+        results.append(resultRow(group));
       }
     } else if (hasDraft) {
       const row = document.createElement('li');

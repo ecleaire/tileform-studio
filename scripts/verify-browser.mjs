@@ -346,6 +346,8 @@ try{
   await setField('rows','8');
   await setField('cols','12');
   await click('#split-panel>summary');
+  assert.equal(await evaluate("document.querySelector('.split-early-badge').textContent"),'先行機能');
+  assert.match(await evaluate("document.querySelector('.split-early-note').textContent"),/試験公開中/);
   assert.match(await evaluate("document.querySelector('#split-selected-size').textContent"),/12 × 8/);
   assert.equal(await evaluate("document.querySelector('#split-picker').hidden"),true);
   assert.equal(await evaluate("document.querySelector('#split-count-editor').hidden"),true);
@@ -454,6 +456,7 @@ try{
   await click('#language-toggle');
   assert.equal(await evaluate('document.documentElement.lang'),'en');
   await poll(()=>evaluate("document.querySelector('#split-panel summary').firstChild.textContent.trim()==='Split tile'"),'English split labels');
+  assert.equal(await evaluate("document.querySelector('.split-early-badge').textContent"),'Early access');
   await verifyReadableText();
   await click('#help-open');
   assert.equal(await evaluate("document.querySelector('[data-en-help]').hidden"),false);
@@ -486,7 +489,7 @@ try{
   }
   const beforeHistory=await evaluate("({url:location.href,name:document.querySelector('#project-name').textContent,scroll:document.querySelector('#help').scrollTop})");
   await evaluate("document.querySelector('.help-history a').click()");
-  await poll(()=>evaluate("document.querySelector('#history-dialog').open && document.querySelectorAll('#history-dialog .release').length===27"),'history popup');
+  await poll(()=>evaluate("document.querySelector('#history-dialog').open && document.querySelectorAll('#history-dialog .release').length===28"),'history popup');
   assert.equal(await evaluate("document.querySelector('#help').open"),false);
   assert.equal(await evaluate("location.href"),beforeHistory.url);
   assert.equal(await evaluate("document.querySelector('#project-name').textContent"),beforeHistory.name);
@@ -504,7 +507,7 @@ try{
   await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
   await poll(()=>evaluate("document.querySelector('#help').open && !document.querySelector('#history-dialog').open"),'escape returns to help');
   await send('Page.navigate',{url:origin+'/changelog.html'});
-  await poll(()=>evaluate("document.querySelectorAll('.release').length===27"),'release history');
+  await poll(()=>evaluate("document.querySelectorAll('.release').length===28"),'release history');
   assert.equal(await evaluate("document.querySelector('.release-version').textContent"),'v'+version);
   assert.equal(await evaluate("[...document.querySelectorAll('time')].every(t=>!Number.isNaN(Date.parse(t.dateTime))&&/\\d{4}\\/\\d{2}\\/\\d{2} \\d{2}:\\d{2}/.test(t.textContent))"),true);
   for(const width of [320,390,1280]){
