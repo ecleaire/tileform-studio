@@ -4,6 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
@@ -12,6 +13,8 @@ concurrency:
   cancel-in-progress: true
 jobs:
   deploy:
+    env:
+      PAGES_ARTIFACT: github-pages-${{ github.run_attempt }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -33,11 +36,37 @@ jobs:
         run: node scripts/verify-browser.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
+        id: pages-artifact
         with:
           path: dist
+          name: ${{ env.PAGES_ARTIFACT }}
+      - name: Wait for GitHub to list the uploaded artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGES_ARTIFACT_ID: ${{ steps.pages-artifact.outputs.artifact_id }}
+        run: |
+          node --input-type=module <<'NODE'
+          import { setTimeout } from 'node:timers/promises';
+          const { GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_RUN_ID, GH_TOKEN, PAGES_ARTIFACT, PAGES_ARTIFACT_ID } = process.env;
+          const url = new URL(`${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts`);
+          url.searchParams.set('name', PAGES_ARTIFACT);
+          for (let attempt = 0; attempt < 15; attempt++) {
+            const response = await fetch(url, {
+              headers: { Authorization: `Bearer ${GH_TOKEN}`, Accept: 'application/vnd.github+json', 'Cache-Control': 'no-cache' },
+              signal: AbortSignal.timeout(10000)
+            });
+            if (!response.ok) throw Error(`Artifact lookup returned HTTP ${response.status}`);
+            const { artifacts } = await response.json();
+            if (artifacts.some(artifact => String(artifact.id) === PAGES_ARTIFACT_ID && !artifact.expired)) process.exit(0);
+            await setTimeout(4000);
+          }
+          throw Error('GitHub did not list the uploaded Pages artifact within 60 seconds.');
+          NODE
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: ${{ env.PAGES_ARTIFACT }}
       - name: Verify published site
         env:
           TILEFORM_SITE_URL: ${{ steps.deployment.outputs.page_url }}
