@@ -346,13 +346,19 @@ try{
   await setField('rows','8');
   await setField('cols','12');
   await click('#split-panel>summary');
+  assert.match(await evaluate("document.querySelector('#split-selected-size').textContent"),/12 × 8/);
+  await setField('split-across','7');
+  assert.equal(await evaluate("document.querySelector('#split-across').getAttribute('aria-invalid')"),'true');
+  assert.equal(await evaluate("document.querySelector('#split-confirm').disabled"),true);
   await click('[data-split-counts="3,1"]');
+  assert.equal(await evaluate("document.querySelector('[data-split-counts=\"3,1\"]').getAttribute('aria-pressed')"),'true');
   assert.deepEqual(await partCounts(),[4,32,60],'a draft preserves the assembled parts');
   assert.deepEqual(await previewLayers(),['selected','draft']);
   assert.equal(await evaluate("document.querySelector('#split-key-draft').hidden"),false);
   assert.match(await evaluate("document.querySelector('#split-preview').textContent"),/4 × 8.*31.2 × 63.2 mm.*3/);
   await click('#split-confirm');
   assert.deepEqual(await counts(),[['4,8',3]]);
+  assert.equal(await evaluate("document.querySelector('#split-summary-count').textContent"),'3 ピース');
   assert.deepEqual(await previewLayers(),['confirmed','selected']);
   assert.deepEqual(await partCounts(),[12,48,36]);
   await setField('split-piece','1','change');
@@ -429,16 +435,18 @@ try{
   })()`);
   assert.equal(await evaluate("getComputedStyle(document.querySelector('.viewport')).position"),'sticky');
   assert.ok(Math.abs(await evaluate("document.querySelector('.viewport').getBoundingClientRect().top"))<=1);
+  const beforeTap=await evaluate('scrollY');
   await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[tap]});
   await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
   await poll(()=>evaluate("!document.querySelector('#split-confirm').disabled"),'touch boundary selection');
+  assert.ok(Math.abs(await evaluate('scrollY')-beforeTap)<=1,'choosing a boundary must keep the page position');
   await click('#split-confirm');
   assert.deepEqual(await counts(),[['2,4',1],['3,4',1],['5,4',3]]);
   await click('#split-undo');
   assert.deepEqual(await counts(),[['5,4',4]]);
   await click('#language-toggle');
   assert.equal(await evaluate('document.documentElement.lang'),'en');
-  await poll(()=>evaluate("document.querySelector('#split-panel summary').textContent==='Split tile'"),'English split labels');
+  await poll(()=>evaluate("document.querySelector('#split-panel summary').firstChild.textContent.trim()==='Split tile'"),'English split labels');
   await verifyReadableText();
   await click('#help-open');
   assert.equal(await evaluate("document.querySelector('[data-en-help]').hidden"),false);
@@ -446,6 +454,11 @@ try{
   await click('#language-toggle');
   assert.equal(await evaluate('document.documentElement.lang'),'ja');
   assert.deepEqual(await counts(),[['5,4',4]]);
+  await click('[data-split-counts="2,1"]');
+  assert.deepEqual(await previewLayers(),['confirmed','selected','draft']);
+  await click('#split-clear');
+  assert.deepEqual(await previewLayers(),['confirmed','selected']);
+  assert.deepEqual(await counts(),[['5,4',4]],'clearing a proposal preserves applied cuts');
   await click('#split-panel>summary');
   await poll(async()=>(await previewLayers()).join(',')==='confirmed','closed panel keeps confirmed cuts');
   await evaluate("localStorage.setItem('tileform.settings.v1','broken JSON')");
@@ -465,7 +478,7 @@ try{
   }
   const beforeHistory=await evaluate("({url:location.href,name:document.querySelector('#project-name').textContent,scroll:document.querySelector('#help').scrollTop})");
   await evaluate("document.querySelector('.help-history a').click()");
-  await poll(()=>evaluate("document.querySelector('#history-dialog').open && document.querySelectorAll('#history-dialog .release').length===24"),'history popup');
+  await poll(()=>evaluate("document.querySelector('#history-dialog').open && document.querySelectorAll('#history-dialog .release').length===25"),'history popup');
   assert.equal(await evaluate("document.querySelector('#help').open"),false);
   assert.equal(await evaluate("location.href"),beforeHistory.url);
   assert.equal(await evaluate("document.querySelector('#project-name').textContent"),beforeHistory.name);
@@ -483,7 +496,7 @@ try{
   await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
   await poll(()=>evaluate("document.querySelector('#help').open && !document.querySelector('#history-dialog').open"),'escape returns to help');
   await send('Page.navigate',{url:origin+'/changelog.html'});
-  await poll(()=>evaluate("document.querySelectorAll('.release').length===24"),'release history');
+  await poll(()=>evaluate("document.querySelectorAll('.release').length===25"),'release history');
   assert.equal(await evaluate("document.querySelector('.release-version').textContent"),'v'+version);
   assert.equal(await evaluate("[...document.querySelectorAll('time')].every(t=>!Number.isNaN(Date.parse(t.dateTime))&&/\\d{4}\\/\\d{2}\\/\\d{2} \\d{2}:\\d{2}/.test(t.textContent))"),true);
   for(const width of [320,390,1280]){

@@ -1,12 +1,14 @@
-import {tileSpan} from './core.js?v=1.9.2';
-import {wholeTile, splitTile, groupPieces} from './split.js?v=1.9.2';
-import {tr} from './language.js?v=1.9.2';
+import {tileSpan} from './core.js?v=1.9.3';
+import {wholeTile, splitTile, groupPieces} from './split.js?v=1.9.3';
+import {tr} from './language.js?v=1.9.3';
 
 export function setupSplitPanel({getSize, download, onPreview}) {
   const panel = document.querySelector('#split-panel');
   const get = id => panel.querySelector('#split-' + id);
   const map = get('map'), select = get('piece'), across = get('across'), down = get('down');
   const confirm = get('confirm'), undo = get('undo'), mode = get('mode');
+  const clearDraft = get('clear'), message = get('message'), axisSelect = get('axis');
+  const candidates = [...get('suggestions').querySelectorAll('button')];
   let size, pieces, selected = 0, boundary, locked = true;
   const history = [];
 
@@ -29,15 +31,29 @@ export function setupSplitPanel({getSize, download, onPreview}) {
   function render(fromSync = false) {
     const piece = pieces[selected];
     const byBoundary = mode.value === 'boundary';
+    const canSplit = piece.cols >= 4 || piece.rows >= 4;
+    const needsDirection = axisSelect.value === 'x' ? piece.cols < 4 : piece.rows < 4;
+    if (canSplit && needsDirection) axisSelect.value = axisSelect.value === 'x' ? 'y' : 'x';
+    axisSelect.options[0].disabled = piece.cols < 4;
+    axisSelect.options[1].disabled = piece.rows < 4;
+    get('method').hidden = !canSplit;
+    get('too-small').hidden = canSplit;
+    get('selected-size').textContent = tr('選択中のピース') + ' ' + (selected + 1) + ' · ' + describe(piece);
+    get('summary-count').hidden = pieces.length < 2;
+    get('summary-count').textContent = pieces.length + ' ピース';
     get('counts').hidden = byBoundary;
+    get('count-limits').hidden = byBoundary;
     get('manual').hidden = !byBoundary;
     get('fieldset').disabled = locked;
     across.max = Math.floor(piece.cols / 2);
     down.max = Math.floor(piece.rows / 2);
-    for (const candidate of get('suggestions').querySelectorAll('button')) {
+    get('count-limits').textContent = tr('分割数の上限') + ' ' + across.max + ' × ' + down.max;
+    for (const candidate of candidates) {
       const [width, height] = candidate.dataset.splitCounts.split(',').map(Number);
       candidate.disabled = width > Number(across.max) || height > Number(down.max);
+      candidate.hidden = candidate.disabled;
     }
+    get('suggestions').hidden = candidates.every(candidate => candidate.hidden);
     select.replaceChildren(...pieces.map((item, index) =>
       new Option((index + 1) + ' · ' + dimensions(item), index, false, selected === index)));
     map.style.gridTemplateColumns = 'repeat(' + size.cols + ', minmax(0, 1fr))';
@@ -48,7 +64,7 @@ export function setupSplitPanel({getSize, download, onPreview}) {
     pieces.forEach((item, index) => {
       const tile = button(String(index + 1), () => {
         selectPiece(index);
-        map.querySelectorAll('.split-piece')[index].focus();
+        map.querySelectorAll('.split-piece')[index].focus({preventScroll:true});
       });
       tile.className = 'split-piece';
       tile.setAttribute('aria-label', tr('ピース') + ' ' + (index + 1) + ' · ' + describe(item));
@@ -57,17 +73,26 @@ export function setupSplitPanel({getSize, download, onPreview}) {
       map.append(tile);
     });
     if (byBoundary) {
-      const axis = get('axis').value;
+      const axis = axisSelect.value;
       const length = axis === 'x' ? piece.cols : piece.rows;
+      get('boundary-hint').textContent = tr(axis === 'x' ? '左から数えた境界を図か番号で選びます。' : '上から数えた境界を図か番号で選びます。');
       const controls = get('boundaries');
       controls.replaceChildren();
       for (let offset = 2; offset <= length - 2; offset++) {
-        const choose = () => { boundary = offset; render(); get('boundaries').querySelector('[aria-pressed="true"]').focus(); };
+        const choose = () => {
+          boundary = offset;
+          message.textContent = '';
+          for (const target of controls.children) target.setAttribute('aria-pressed', String(Number(target.dataset.offset) === offset));
+          for (const target of map.querySelectorAll('.split-boundary')) target.classList.toggle('selected', Number(target.dataset.offset) === offset);
+          updateProposal();
+        };
         const cut = button(String(offset), choose);
+        cut.dataset.offset = offset;
         cut.setAttribute('aria-label', tr('マス境界') + ' ' + offset);
         cut.setAttribute('aria-pressed', String(offset === boundary));
         controls.append(cut);
         const line = button('', choose);
+        line.dataset.offset = offset;
         line.tabIndex = -1;
         line.setAttribute('aria-label', tr('マス境界') + ' ' + offset);
         line.className = 'split-boundary ' + axis;
@@ -96,6 +121,13 @@ export function setupSplitPanel({getSize, download, onPreview}) {
   }
   function updateProposal(fromSync = false) {
     const pending = proposal();
+    const byBoundary = mode.value === 'boundary';
+    const hasDraft = byBoundary ? boundary !== undefined : across.value !== '1' || down.value !== '1';
+    const invalid = !byBoundary && (!across.validity.valid || !down.validity.valid || across.value === '' || down.value === '');
+    for (const input of [across, down]) input.setAttribute('aria-invalid', String(!byBoundary && (!input.value || !input.validity.valid)));
+    for (const candidate of candidates) candidate.setAttribute('aria-pressed', String(!byBoundary && candidate.dataset.splitCounts === across.value + ',' + down.value));
+    clearDraft.hidden = !hasDraft;
+    get('result').hidden = !hasDraft;
     const results = get('preview');
     results.replaceChildren();
     if (pending) {
@@ -104,9 +136,9 @@ export function setupSplitPanel({getSize, download, onPreview}) {
         row.textContent = describe(group) + ' · ' + tr('印刷数') + ' ' + group.count;
         results.append(row);
       }
-    } else {
+    } else if (hasDraft) {
       const row = document.createElement('li');
-      row.textContent = tr('有効な分割を指定してください。');
+      row.textContent = tr(invalid ? '分割数は上限内の整数を入力してください。' : '有効な分割を指定してください。');
       results.append(row);
     }
     confirm.disabled = !pending;
@@ -121,6 +153,7 @@ export function setupSplitPanel({getSize, download, onPreview}) {
   }
   panel.addEventListener('toggle', () => updatePreview(proposal()));
   function selectPiece(index) {
+    message.textContent = '';
     selected = index;
     across.value = down.value = 1;
     boundary = undefined;
@@ -130,15 +163,23 @@ export function setupSplitPanel({getSize, download, onPreview}) {
     const index = Number(select.value);
     if (Number.isInteger(index) && index >= 0 && index < pieces.length) selectPiece(index);
   };
-  mode.onchange = () => { boundary = undefined; render(); };
-  get('axis').onchange = () => { boundary = undefined; render(); };
-  across.oninput = down.oninput = () => updateProposal();
+  mode.onchange = () => { boundary = undefined; message.textContent = ''; render(); };
+  axisSelect.onchange = () => { boundary = undefined; message.textContent = ''; render(); };
+  across.oninput = down.oninput = () => { message.textContent = ''; updateProposal(); };
   get('suggestions').onclick = (event) => {
     const candidate = event.target.closest('[data-split-counts]');
     if (!candidate) return;
+    message.textContent = '';
     [across.value, down.value] = candidate.dataset.splitCounts.split(',');
     mode.value = 'counts';
     render();
+  };
+  clearDraft.onclick = () => {
+    across.value = down.value = 1;
+    boundary = undefined;
+    render();
+    mode.focus({preventScroll:true});
+    message.textContent = '分割案を消しました。';
   };
   confirm.onclick = () => {
     const result = proposal();
@@ -146,14 +187,16 @@ export function setupSplitPanel({getSize, download, onPreview}) {
     history.push({pieces, selected});
     pieces = result;
     selectPiece(selected);
-    (confirm.disabled ? undo : confirm).focus();
+    undo.focus({preventScroll:true});
+    message.textContent = '分割を確定しました。';
   };
   undo.onclick = () => {
     if (!history.length || locked) return;
     const previous = history.pop();
     pieces = previous.pieces;
     selectPiece(previous.selected);
-    (undo.disabled ? select : undo).focus();
+    (undo.disabled ? select : undo).focus({preventScroll:true});
+    message.textContent = '直前の分割を取り消しました。';
   };
   function sync(disabled, reset = false) {
     const next = getSize();
@@ -164,6 +207,7 @@ export function setupSplitPanel({getSize, download, onPreview}) {
       selected = 0;
       across.value = down.value = 1;
       boundary = undefined;
+      message.textContent = '';
     }
     size = next;
     locked = disabled;

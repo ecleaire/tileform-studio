@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {HEIGHT, PITCH, modelInset} from './core.js?v=1.9.2';
+import {HEIGHT, PITCH, modelInset} from './core.js?v=1.9.3';
 
 export function drawSplitPreview(layer, {cols, rows, modelVersion, gap}, {pieces, pending, selected}) {
   for (const child of [...layer.children]) {

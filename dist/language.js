@@ -1,4 +1,15 @@
 const english = {
+  "選択中のピース": "Selected piece",
+  "分割数の上限": "Maximum splits across × down",
+  "分割案のサイズと個数（横 × 縦）": "Proposed sizes (width × height) and quantities",
+  "このピースは分割できません。分割後も各辺に2マス以上必要です。": "This piece is too small to split. Each new piece needs at least two studs per side.",
+  "左から数えた境界を図か番号で選びます。": "Choose a boundary measured from the left on the diagram or by number.",
+  "上から数えた境界を図か番号で選びます。": "Choose a boundary measured from the top on the diagram or by number.",
+  "分割数は上限内の整数を入力してください。": "Enter a whole number within the limit for each direction.",
+  "分割案を消す": "Clear proposal",
+  "分割案を消しました。": "Proposal cleared.",
+  "分割を確定しました。": "Split applied.",
+  "直前の分割を取り消しました。": "Last split undone.",
   "確定した分割": "Confirmed cuts",
   "選択中": "Selected piece",
   "分割案": "Proposed cuts",
@@ -10,7 +21,7 @@ const english = {
   "確定後のサイズと個数（横 × 縦）": "Resulting size (width × height) and quantity",
   "Tileform — タイルパーツ設計スタジオ": "Tileform — Tile Design Studio",
   "Tileform ホーム": "Tileform home",
-  "バージョン 1.9.2": "Version 1.9.2",
+  "バージョン 1.9.3": "Version 1.9.3",
   "ブラウザでつくる、小さなCAD。": "Tile design in your browser",
   "使い方": "Help",
   "サイズを決める": "Set the size",
@@ -207,6 +218,7 @@ export function tr(text) {
   if (!inEnglish) return text;
   if (Object.hasOwn(english,text)) return english[text];
   return text
+    .replace(/^(\d+) ピース$/, '$1 pieces')
     .replace(/^(横|縦) (\d+)マス/, (_, axis, studs) => english[axis] + ' ' + studs + ' studs')
     .replace('横 × 縦 · 厚さ ', 'Width × height · Thickness ')
     .replace(/最大 (\d+) × (\d+)マス\n実寸 /, 'Maximum $1 × $2 studs\nActual size ')

@@ -139,6 +139,17 @@ body{font-size:16px}.presets{display:grid;grid-template-columns:repeat(3,minmax(
 #split-files li{border-top:1px solid var(--line);padding:8px 0}
 #split-files button{display:block;width:100%;margin-top:5px}
 #split-output h3{font-size:16px}
+#split-summary-count{display:inline-block;margin-left:6px;padding:0 7px;border-radius:4px;background:#e3ebdc;font-size:14px;font-weight:600;color:#34472c;white-space:nowrap}
+#split-summary-count[hidden]{display:none}
+#split-selected-size{margin:8px 0 12px;padding:7px 8px;background:#edf2e8;border-radius:4px;font-weight:600}
+#split-count-limits{margin:0 0 12px;color:#46543f}
+#split-panel input[aria-invalid="true"]{border-color:#a24329;outline-color:#a24329}
+#split-result{margin:10px 0;padding:8px 10px;border-left:3px solid #b84c15;background:#fff7ee;border-radius:4px}
+#split-preview-label{margin:0 0 4px;font-weight:700}
+#split-preview{margin:0}
+#split-clear{width:100%;margin-top:6px}
+#split-message{margin:8px 0 0;color:#34472c}
+#split-message:empty{margin:0}
 #split-panel [hidden]{display:none}
 @media(max-width:760px){
   .header-actions{gap:0}
