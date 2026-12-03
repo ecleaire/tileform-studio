@@ -19,7 +19,7 @@ const dir=mkdtempSync(join(tmpdir(),'tileform-browser-'));
 // Serve long-lived legacy model responses first, then navigate the same browser to
 // the current app. Its model requests must escape the warmed HTTP cache.
 const version=JSON.parse(readFileSync('package.json','utf8')).version;
-const assetRequests=[],root=resolve('dist'),mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.stl':'application/octet-stream','.wasm':'application/wasm'};
+const assetRequests=[],root=resolve('dist'),mime={'.html':'text/html','.xml':'application/xml','.js':'text/javascript','.css':'text/css','.stl':'application/octet-stream','.wasm':'application/wasm'};
 const server=createHttpServer((req,res)=>{
  const url=new URL(req.url,'http://localhost');
  if(url.pathname==='/warmup.html'){res.writeHead(200,{'Content-Type':'text/html'});res.end('<!doctype html><title>Cache warmup</title>');return;}
@@ -56,7 +56,7 @@ try{
       const response=await fetch(origin+'/?verify='+version,{signal:AbortSignal.timeout(10000),cache:'no-store'});
       return response.ok&&(await response.text()).includes('v'+version);
     },'published version '+version,180000);
-    for(const file of ['typography.css','changelog.html','changelog.css','history-dialog.js','history-dialog.css','formats.js','app.js','core.js','settings.js','split.js','split-panel.js','split-preview.js','language.js','export-worker.js','solid.js','style.css','assets/corner.stl','assets/edge.stl','assets/center.stl','assets/v2/corner.stl','assets/v2/edge.stl','assets/v2/center.stl','assets/v3/corner.stl','assets/v3/edge.stl','assets/v3/center.stl','vendor/manifold.wasm']){
+    for(const file of ['typography.css','guide.html','en.html','guide.css','sitemap.xml','changelog.html','changelog.css','history-dialog.js','history-dialog.css','formats.js','app.js','core.js','settings.js','split.js','split-panel.js','split-preview.js','language.js','export-worker.js','solid.js','style.css','assets/corner.stl','assets/edge.stl','assets/center.stl','assets/v2/corner.stl','assets/v2/edge.stl','assets/v2/center.stl','assets/v3/corner.stl','assets/v3/edge.stl','assets/v3/center.stl','vendor/manifold.wasm']){
       const response=await fetch(origin+'/'+file+'?v='+version,{signal:AbortSignal.timeout(15000),cache:'no-store'});
       assert.equal(response.status,200,'published '+file);
       const digest=buffer=>createHash('sha256').update(buffer).digest('hex');
@@ -524,7 +524,7 @@ try{
   }
   const beforeHistory=await evaluate("({url:location.href,name:document.querySelector('#project-name').textContent,scroll:document.querySelector('#help').scrollTop})");
   await evaluate("document.querySelector('.help-history a').click()");
-  await poll(()=>evaluate("document.querySelector('#history-dialog').open && document.querySelectorAll('#history-dialog .release').length===31"),'history popup');
+  await poll(()=>evaluate("document.querySelector('#history-dialog').open && document.querySelectorAll('#history-dialog .release').length===32"),'history popup');
   assert.equal(await evaluate("document.querySelector('#help').open"),false);
   assert.equal(await evaluate("location.href"),beforeHistory.url);
   assert.equal(await evaluate("document.querySelector('#project-name').textContent"),beforeHistory.name);
@@ -542,7 +542,7 @@ try{
   await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
   await poll(()=>evaluate("document.querySelector('#help').open && !document.querySelector('#history-dialog').open"),'escape returns to help');
   await send('Page.navigate',{url:origin+'/changelog.html'});
-  await poll(()=>evaluate("document.querySelectorAll('.release').length===31"),'release history');
+  await poll(()=>evaluate("document.querySelectorAll('.release').length===32"),'release history');
   assert.equal(await evaluate("document.querySelector('.release-version').textContent"),'v'+version);
   assert.equal(await evaluate("[...document.querySelectorAll('time')].every(t=>!Number.isNaN(Date.parse(t.dateTime))&&/\\d{4}\\/\\d{2}\\/\\d{2} \\d{2}:\\d{2}/.test(t.textContent))"),true);
   for(const width of [320,390,1280]){
@@ -551,6 +551,23 @@ try{
   }
   assert.equal(await evaluate("document.querySelectorAll('#upcoming li').length"),6);
   assert.equal(await evaluate("document.querySelector('.back-link').getAttribute('href')"),'./');
+  const sitemapResponse = await fetch(origin+'/sitemap.xml');
+  assert.ok(sitemapResponse.ok);
+  const sitemap = await sitemapResponse.text();
+  const publicRoot = 'https://ecleaire.github.io/tileform-studio/';
+  assert.deepEqual([...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(match=>match[1]),
+    ['', 'guide.html', 'en.html', 'changelog.html'].map(page=>publicRoot+page));
+  for(const [page,lang] of [['guide.html','ja'],['en.html','en']]){
+    await send('Page.navigate',{url:origin+'/'+page});
+    await poll(()=>evaluate("Boolean(document.querySelector('main .launch'))"),page);
+    assert.equal(await evaluate("document.documentElement.lang"),lang);
+    assert.equal(await evaluate("document.querySelector('[rel=canonical]').href"),publicRoot+page);
+    assert.deepEqual(await evaluate("[...document.querySelectorAll('[rel=alternate][hreflang]')].map(link=>[link.hreflang,link.href])"),
+      [['ja',publicRoot+'guide.html'],['en',publicRoot+'en.html']]);
+    assert.equal(await evaluate("document.querySelector('main .launch').getAttribute('href')"),'./?lang='+lang);
+  }
+  await evaluate("document.querySelector('main .launch').click()");
+  await poll(()=>evaluate("document.documentElement.lang==='en' && document.querySelector('#model-status')?.textContent.includes('Assembled') && !document.querySelector('#export')?.disabled"),'English app from guide');
   console.log('Browser smoke checks passed (desktop and mobile): asset version consistency, preview orientation, startup, presets, maximum size, persisted custom selection, full reset, visible mobile labels, unavailable storage, progress, cancellation and restart, binary STL export');
 }catch(error){
   console.error('Browser test failed:',error?.stack||error);

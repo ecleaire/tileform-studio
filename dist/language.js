@@ -1,4 +1,6 @@
 const english = {
+  "3Dプリント用タイル設計・STL作成 | Tileform Studio": "3D Printable Brick Tile Designer and STL Export | Tileform Studio",
+  "作り方ガイド": "Japanese guide",
   "造形範囲に合わせる": "Fit the build area",
   "造形範囲内": "Fits the build area",
   "90°回転で範囲内": "Fits when rotated 90°",
@@ -49,7 +51,7 @@ const english = {
   "確定後のサイズと個数（横 × 縦）": "Resulting size (width × height) and quantity",
   "Tileform — タイルパーツ設計スタジオ": "Tileform — Tile Design Studio",
   "Tileform ホーム": "Tileform home",
-  "バージョン 1.9.9": "Version 1.9.9",
+  "バージョン 1.9.10": "Version 1.9.10",
   "ブラウザでつくる、小さなCAD。": "Tile design in your browser",
   "使い方": "Help",
   "サイズを決める": "Set the size",
@@ -309,12 +311,20 @@ export function setupLanguage(onChange) {
     englishHelp.hidden = !value;
     japaneseHelp.hidden = value;
     update(document.body);
-    document.title = tr('Tileform — タイルパーツ設計スタジオ');
+    document.title = tr('3Dプリント用タイル設計・STL作成 | Tileform Studio');
     observe();
     onChange();
   }
   let preferred = 'ja';
   try { preferred = localStorage.getItem('tileform.language') || 'ja'; } catch {}
+  const url = new URL(location.href);
+  const requested = url.searchParams.get('lang');
+  if (requested === 'ja' || requested === 'en') {
+    preferred = requested;
+    try { localStorage.setItem('tileform.language',requested); } catch {}
+    url.searchParams.delete('lang');
+    history.replaceState(history.state,'',url);
+  }
   setLanguage(preferred === 'en');
   toggle.onclick = () => {
     setLanguage(!inEnglish);
