@@ -219,10 +219,13 @@ try{
   assert.equal(await evaluate("document.querySelector('#model-color-hex').value"),'#abc');
   await evaluate("{const el=document.querySelector('#model-color-hex');el.value='#123456';el.dispatchEvent(new Event('input',{bubbles:true}));}");
   assert.equal(await evaluate("document.querySelector('#model-color').value"),'#123456');
-  await evaluate("document.querySelector('[data-size=\"2,4\"]').click();document.querySelector('#export').click()");
+  await evaluate("document.querySelector('[data-size=\"2,4\"]').click();document.querySelector('#zoom-in').click();document.querySelector('#zoom-in').click()");
+  const zoomBeforeExport=await evaluate("window.__tileformCamera.zoom");
+  await evaluate("document.querySelector('#export').click()");
   assert.equal(await evaluate("document.querySelector('#rows').disabled && document.querySelector('#cols').disabled"),true);
   await poll(()=>evaluate("document.querySelector('#export-status').textContent.includes('ダウンロードを開始しました')"),'STL export finished',90000);
   assert.equal(await evaluate("!document.querySelector('#rows').disabled && !document.querySelector('#export').disabled"),true);
+  assert.equal(await evaluate("window.__tileformCamera.zoom"),zoomBeforeExport,'export must preserve the current zoom');
   const stlHash = "(async()=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await window.__lastExport.arrayBuffer()))))()";
   const visibleFloorExport = await evaluate(stlHash);
   const floorState = `({pressed:document.querySelector('#floor-toggle').getAttribute('aria-pressed'),visible:window.__tileformScene.children.find(group=>group.children.some(mesh=>mesh.isLineLoop)).visible})`;
@@ -238,6 +241,7 @@ try{
   // The maximum-size action follows the bed axes and obeys the application cap.
   await evaluate("document.querySelector('#plate-max').closest('details').open=true;document.querySelector('#plate-max').click()");
   assert.equal(await evaluate("document.querySelector('#project-name').textContent"),'Tile_22×22');
+  assert.equal(await evaluate("document.querySelector('#export-progress').hidden && !document.querySelector('#export-status').textContent"),true,'editing tile size must clear old export feedback');
   await evaluate("document.querySelector('#plate-preset').value='prusa-mk4s';document.querySelector('#plate-preset').dispatchEvent(new Event('change'));document.querySelector('#plate-max').click()");
   assert.equal(await evaluate("document.querySelector('#project-name').textContent"),'Tile_26×31');
   await evaluate("{const el=document.querySelector('#plate-width');el.value='';el.dispatchEvent(new Event('input'));}");
@@ -428,7 +432,7 @@ try{
     await evaluate("window.__lastExport=null");
     await click('#split-files [data-size="4,'+rows+'"] button');
     await poll(()=>evaluate("window.__lastExport !== null && document.querySelector('#split-feedback #export-status').textContent.includes('ダウンロードを開始しました')"),'split STL download');
-    assert.equal(await evaluate("window.__lastFilename"),'tileform_v4_'+rows+'x4.stl');
+    assert.equal(await evaluate("window.__lastFilename"),'tileform_v4_4x'+rows+'.stl');
     const extents = await evaluate(`(async()=>{
       const view=new DataView(await window.__lastExport.arrayBuffer()), lo=[Infinity,Infinity], hi=[-Infinity,-Infinity];
       for(let i=0;i<view.getUint32(80,true);i++)for(let j=0;j<9;j++)if(j%3<2){
@@ -524,7 +528,7 @@ try{
   }
   const beforeHistory=await evaluate("({url:location.href,name:document.querySelector('#project-name').textContent,scroll:document.querySelector('#help').scrollTop})");
   await evaluate("document.querySelector('.help-history a').click()");
-  await poll(()=>evaluate("document.querySelector('#history-dialog').open && document.querySelectorAll('#history-dialog .release').length===32"),'history popup');
+  await poll(()=>evaluate("document.querySelector('#history-dialog').open && document.querySelectorAll('#history-dialog .release').length===33"),'history popup');
   assert.equal(await evaluate("document.querySelector('#help').open"),false);
   assert.equal(await evaluate("location.href"),beforeHistory.url);
   assert.equal(await evaluate("document.querySelector('#project-name').textContent"),beforeHistory.name);
@@ -542,7 +546,7 @@ try{
   await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
   await poll(()=>evaluate("document.querySelector('#help').open && !document.querySelector('#history-dialog').open"),'escape returns to help');
   await send('Page.navigate',{url:origin+'/changelog.html'});
-  await poll(()=>evaluate("document.querySelectorAll('.release').length===32"),'release history');
+  await poll(()=>evaluate("document.querySelectorAll('.release').length===33"),'release history');
   assert.equal(await evaluate("document.querySelector('.release-version').textContent"),'v'+version);
   assert.equal(await evaluate("[...document.querySelectorAll('time')].every(t=>!Number.isNaN(Date.parse(t.dateTime))&&/\\d{4}\\/\\d{2}\\/\\d{2} \\d{2}:\\d{2}/.test(t.textContent))"),true);
   for(const width of [320,390,1280]){

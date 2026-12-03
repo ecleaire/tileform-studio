@@ -1,6 +1,6 @@
-import {maxTileSize, tileSpan} from './core.js?v=1.9.10';
-import {wholeTile, splitTile, groupPieces, getPlateFit, suggestPlateSplit} from './split.js?v=1.9.10';
-import {tr} from './language.js?v=1.9.10';
+import {maxTileSize, tileSpan} from './core.js?v=1.9.11';
+import {wholeTile, splitTile, groupPieces, getPlateFit, suggestPlateSplit} from './split.js?v=1.9.11';
+import {tr} from './language.js?v=1.9.11';
 
 export function setupSplitPanel({getSize, download, onPreview}) {
   const panel = document.querySelector('#split-panel');

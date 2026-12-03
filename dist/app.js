@@ -1,11 +1,11 @@
-import './history-dialog.js?v=1.9.10';
-import {setupSplitPanel} from './split-panel.js?v=1.9.10';
-import {drawSplitPreview} from './split-preview.js?v=1.9.10';
-import {tr, setupLanguage} from './language.js?v=1.9.10';
+import './history-dialog.js?v=1.9.11';
+import {setupSplitPanel} from './split-panel.js?v=1.9.11';
+import {drawSplitPreview} from './split-preview.js?v=1.9.11';
+import {tr, setupLanguage} from './language.js?v=1.9.11';
 import * as THREE from 'three';
 import {OrbitControls} from './vendor/OrbitControls.js';
-import {placements,parseSTL,PITCH,HEIGHT,stepSize,maxTileSize,tileSpan} from './core.js?v=1.9.10';
-import {DEFAULT_SETTINGS,SETTINGS_KEY,readSettings,writeSettings} from './settings.js?v=1.9.10';
+import {placements,parseSTL,PITCH,HEIGHT,stepSize,maxTileSize,tileSpan} from './core.js?v=1.9.11';
+import {DEFAULT_SETTINGS,SETTINGS_KEY,readSettings,writeSettings} from './settings.js?v=1.9.11';
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
 let restored;try{restored=readSettings(localStorage);}catch{restored={...DEFAULT_SETTINGS};}
 const state={...restored,explode:false,view:'iso'},sources={},geometries={},outlines={},materials={},meshes=[];
@@ -168,6 +168,7 @@ function updateModelSelection(){
 updateModelSelection();
 $('#model-version').onchange=()=>{
   if(busy)return;state.modelVersion=$('#model-version').value;updateModelSelection();saveSettings();
+  clearExportFeedback();
   if(loaded){activateModel();applyInput();}
 };
 function updatePlateStatus(){
@@ -219,7 +220,10 @@ const syncSplit = setupSplitPanel({
     const layoutChanged=splitPreview?.pieces!==preview.pieces;
     splitPreview=preview;
     if(loaded&&layoutChanged&&!fromSync)assemble();
-    if(layoutChanged)updateWholeExport();
+    if(layoutChanged){
+      updateWholeExport();
+      clearExportFeedback();
+    }
     refreshSplitPreview();
   }
 });
@@ -229,33 +233,67 @@ function updateWholeExport(){
   $('#whole-export-split-note').hidden=!hasSplit;
   if(!busy)$('#export span').textContent=hasSplit?'タイル全体のSTLをダウンロード':'STLをダウンロード';
 }
-function applyInput(){const rows=Number($('#rows').value),cols=Number($('#cols').value);try{placements(rows,cols);$('#input-error').textContent='';state.rows=rows;state.cols=cols;saveSettings();syncSplit(!loaded||busy);if(loaded){assemble();fit();}$$('#export,[data-export-format]').forEach(el=>{el.disabled=!loaded||busy;});}catch(e){$('#input-error').textContent=e.message;syncSplit(true);$$('#export,[data-export-format]').forEach(el=>{el.disabled=true;});}}
+function updateExportAvailability(){
+  const disabled=!loaded||busy||Boolean($('#input-error').textContent);
+  syncSplit(disabled);
+  $$('#export,[data-export-format]').forEach(button=>{button.disabled=disabled;});
+}
+function applyInput(){
+  const rows=Number($('#rows').value),cols=Number($('#cols').value);
+  try{
+    placements(rows,cols);
+  }catch(error){
+    $('#input-error').textContent=error.message;
+    clearExportFeedback();
+    updateExportAvailability();
+    return;
+  }
+  $('#input-error').textContent='';
+  state.rows=rows;
+  state.cols=cols;
+  saveSettings();
+  updateExportAvailability();
+  if(loaded){assemble();fit();}
+}
 function setSizeInputLocked(locked){$$('#rows,#cols,.stepper button,[data-size],#plate-max,#settings-reset,#model-version').forEach(el=>{el.disabled=locked;});$('#plate-max').disabled=locked||Boolean($('#plate-error').textContent);}
 function showExportProgress(progress){
   const value=Math.max(0,Math.min(1,progress.value));
   $('#export-progressbar').value=value;$('#export-phase').textContent=`${progress.stage} · ${Math.round(value*100)}%`;
 }
+function clearExportFeedback(){
+  if(busy)return;
+  $('#export-progress').hidden=true;
+  $('#export-status').textContent='';
+}
 $('#export-cancel').onclick=()=>{const job=activeExport;if(!job)return;activeExport=null;job.worker?.terminate();job.reject?.(new DOMException('出力をキャンセルしました。','AbortError'));};
 async function exportSTL(format='stl', piece=state){
-  if(busy||!loaded)return;
-  const feedback=$(piece===state?'#full-export-feedback':'#split-feedback');
+  if(busy||!loaded||$('#input-error').textContent)return;
+  const pieceExport=piece!==state;
+  const feedback=$(pieceExport?'#split-feedback':'#full-export-feedback');
   feedback.append($('#export-progress'),$('#export-status'));
   busy=true;const {rows,cols}=piece,modelVersion=state.modelVersion,job={worker:null,reject:null};activeExport=job;
-  setSizeInputLocked(true);syncSplit(true);$$('#export,[data-export-format]').forEach(el=>{el.disabled=true;});$('#export span').textContent='一体化しています…';
+  setSizeInputLocked(true);updateExportAvailability();$('#export span').textContent='一体化しています…';
   $('#export-progress').hidden=false;$('#export-cancel').hidden=false;showExportProgress({value:0,stage:'準備中'});$('#export-status').textContent='';
   try{
     const result=await new Promise((resolve,reject)=>{
-      job.reject=reject;job.worker=new Worker(new URL('./export-worker.js?v=1.9.10',import.meta.url),{type:'module'});
+      job.reject=reject;job.worker=new Worker(new URL('./export-worker.js?v=1.9.11',import.meta.url),{type:'module'});
       job.worker.onmessage=({data})=>{if(activeExport!==job)return;if(data.progress)showExportProgress(data.progress);if(data.error)reject(new Error(data.error));if(data.result)resolve(data.result);};
       job.worker.onerror=e=>reject(new Error(e.message||'出力処理を開始できませんでした。'));job.worker.postMessage({sources,rows,cols,modelVersion,format});
     });
-    const blob=new Blob([result.buffer],{type:result.mime}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`tileform_${modelVersion}_${rows}x${cols}.${format}`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+    const suffix=pieceExport?`${cols}x${rows}`:`${rows}x${cols}`;
+    const blob=new Blob([result.buffer],{type:result.mime}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`tileform_${modelVersion}_${suffix}.${format}`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
     showExportProgress({value:1,stage:'完了'});$('#export-status').textContent=`ダウンロードを開始しました · ${result.triangles.toLocaleString()}面 · 単一ソリッド · ${(blob.size/1024).toFixed(0)} KB`;
   }catch(e){
     if(e.name==='AbortError'){$('#export-phase').textContent='キャンセルしました';$('#export-status').textContent='出力をキャンセルしました。サイズを変えて再実行できます。';}
     else{$('#export-phase').textContent='出力に失敗しました';$('#export-status').textContent=`出力できませんでした：${e.message}`;}
   }finally{
-    job.worker?.terminate();if(activeExport===job)activeExport=null;busy=false;setSizeInputLocked(false);$('#export-cancel').hidden=true;updateWholeExport();applyInput();
+    job.worker?.terminate();
+    if(activeExport===job)activeExport=null;
+    busy=false;
+    setSizeInputLocked(false);
+    $('#export-cancel').hidden=true;
+    updateWholeExport();
+    updateExportAvailability();
   }
 }
 $('#parts-toggle').onclick=()=>{const expanded=$('#parts-toggle').getAttribute('aria-expanded')!=='true';$('#parts-toggle').setAttribute('aria-expanded',String(expanded));$('#parts-details').classList.toggle('is-expanded',expanded);$('#parts-toggle').innerHTML=expanded?'パーツの内訳を閉じる<span aria-hidden="true">−</span>':'パーツの内訳を表示<span aria-hidden="true">＋</span>';};
@@ -300,7 +338,7 @@ setupLanguage(()=>{syncSplit(!loaded||busy||Boolean($('#input-error').textConten
 try{
   init();await Promise.all(['v4','v3.2','v2'].flatMap(version=>['corner','edge','center'].map(async type=>{
     const path=version==='v4'?'./assets/':version==='v3.2'?'./assets/v3/':'./assets/v2/';
-    const res=await fetch(path+type+'.stl?v=1.9.10');if(!res.ok)throw new Error('STLを読み込めませんでした。');
+    const res=await fetch(path+type+'.stl?v=1.9.11');if(!res.ok)throw new Error('STLを読み込めませんでした。');
     const source=parseSTL(await res.arrayBuffer(),type,version),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(source.positions,3));g.computeVertexNormals();addReliefColors(g);
     sourceSets[version][type]=source;geometrySets[version][type]=g;outlineSets[version][type]=new THREE.EdgesGeometry(g,30);
   })));
