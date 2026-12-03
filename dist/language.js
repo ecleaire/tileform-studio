@@ -1,4 +1,7 @@
 const english = {
+  "候補": "Suggested",
+  "分割数": "Counts",
+  "確定済みのピース": "Confirmed pieces",
   "選択中のピース": "Selected piece",
   "分割数の上限": "Maximum splits across × down",
   "分割案のサイズと個数（横 × 縦）": "Proposed sizes (width × height) and quantities",
@@ -21,7 +24,7 @@ const english = {
   "確定後のサイズと個数（横 × 縦）": "Resulting size (width × height) and quantity",
   "Tileform — タイルパーツ設計スタジオ": "Tileform — Tile Design Studio",
   "Tileform ホーム": "Tileform home",
-  "バージョン 1.9.3": "Version 1.9.3",
+  "バージョン 1.9.4": "Version 1.9.4",
   "ブラウザでつくる、小さなCAD。": "Tile design in your browser",
   "使い方": "Help",
   "サイズを決める": "Set the size",

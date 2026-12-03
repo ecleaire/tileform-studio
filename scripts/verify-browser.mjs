@@ -347,9 +347,12 @@ try{
   await setField('cols','12');
   await click('#split-panel>summary');
   assert.match(await evaluate("document.querySelector('#split-selected-size').textContent"),/12 × 8/);
+  assert.equal(await evaluate("document.querySelector('#split-count-editor').hidden"),true);
+  await click('[data-method="counts"]');
   await setField('split-across','7');
   assert.equal(await evaluate("document.querySelector('#split-across').getAttribute('aria-invalid')"),'true');
   assert.equal(await evaluate("document.querySelector('#split-confirm').disabled"),true);
+  await click('[data-method="suggestions"]');
   await click('[data-split-counts="3,1"]');
   assert.equal(await evaluate("document.querySelector('[data-split-counts=\"3,1\"]').getAttribute('aria-pressed')"),'true');
   assert.deepEqual(await partCounts(),[4,32,60],'a draft preserves the assembled parts');
@@ -362,7 +365,7 @@ try{
   assert.deepEqual(await previewLayers(),['confirmed','selected']);
   assert.deepEqual(await partCounts(),[12,48,36]);
   await setField('split-piece','1','change');
-  await setField('split-mode','boundary','change');
+  await click('[data-method="boundary"]');
   await setField('split-axis','y','change');
   const cut = await evaluate(`(async()=>{
     const line = document.querySelectorAll('#split-map .split-boundary.y')[2];
@@ -399,7 +402,7 @@ try{
   assert.deepEqual(await previewLayers(),['confirmed','selected']);
   assert.deepEqual(await partCounts(),[12,48,36]);
   assert.equal(await evaluate("document.querySelector('#split-piece').value"),'1');
-  await setField('split-mode','counts','change');
+  await click('[data-method="counts"]');
   await setField('split-down','2');
   await click('#split-confirm');
   assert.deepEqual(await counts(),[['4,8',2],['4,4',2]]);
@@ -425,7 +428,7 @@ try{
   assert.deepEqual(await counts(),[['5,4',4]]);
   await send('Emulation.setDeviceMetricsOverride',{width:320,height:844,deviceScaleFactor:1,mobile:true});
   await setField('split-axis','x','change');
-  await setField('split-mode','boundary','change');
+  await click('[data-method="boundary"]');
   const tap = await evaluate(`(async()=>{
     const line = document.querySelector('#split-map .split-boundary.x');
     line.scrollIntoView({block:'center'});
@@ -454,6 +457,7 @@ try{
   await click('#language-toggle');
   assert.equal(await evaluate('document.documentElement.lang'),'ja');
   assert.deepEqual(await counts(),[['5,4',4]]);
+  await click('[data-method="suggestions"]');
   await click('[data-split-counts="2,1"]');
   assert.deepEqual(await previewLayers(),['confirmed','selected','draft']);
   await click('#split-clear');
@@ -478,7 +482,7 @@ try{
   }
   const beforeHistory=await evaluate("({url:location.href,name:document.querySelector('#project-name').textContent,scroll:document.querySelector('#help').scrollTop})");
   await evaluate("document.querySelector('.help-history a').click()");
-  await poll(()=>evaluate("document.querySelector('#history-dialog').open && document.querySelectorAll('#history-dialog .release').length===25"),'history popup');
+  await poll(()=>evaluate("document.querySelector('#history-dialog').open && document.querySelectorAll('#history-dialog .release').length===26"),'history popup');
   assert.equal(await evaluate("document.querySelector('#help').open"),false);
   assert.equal(await evaluate("location.href"),beforeHistory.url);
   assert.equal(await evaluate("document.querySelector('#project-name').textContent"),beforeHistory.name);
@@ -496,7 +500,7 @@ try{
   await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
   await poll(()=>evaluate("document.querySelector('#help').open && !document.querySelector('#history-dialog').open"),'escape returns to help');
   await send('Page.navigate',{url:origin+'/changelog.html'});
-  await poll(()=>evaluate("document.querySelectorAll('.release').length===25"),'release history');
+  await poll(()=>evaluate("document.querySelectorAll('.release').length===26"),'release history');
   assert.equal(await evaluate("document.querySelector('.release-version').textContent"),'v'+version);
   assert.equal(await evaluate("[...document.querySelectorAll('time')].every(t=>!Number.isNaN(Date.parse(t.dateTime))&&/\\d{4}\\/\\d{2}\\/\\d{2} \\d{2}:\\d{2}/.test(t.textContent))"),true);
   for(const width of [320,390,1280]){

@@ -1,15 +1,16 @@
-import {tileSpan} from './core.js?v=1.9.3';
-import {wholeTile, splitTile, groupPieces} from './split.js?v=1.9.3';
-import {tr} from './language.js?v=1.9.3';
+import {tileSpan} from './core.js?v=1.9.4';
+import {wholeTile, splitTile, groupPieces} from './split.js?v=1.9.4';
+import {tr} from './language.js?v=1.9.4';
 
 export function setupSplitPanel({getSize, download, onPreview}) {
   const panel = document.querySelector('#split-panel');
   const get = id => panel.querySelector('#split-' + id);
   const map = get('map'), select = get('piece'), across = get('across'), down = get('down');
-  const confirm = get('confirm'), undo = get('undo'), mode = get('mode');
+  const confirm = get('confirm'), undo = get('undo'), modes = get('mode');
   const clearDraft = get('clear'), message = get('message'), axisSelect = get('axis');
   const candidates = [...get('suggestions').querySelectorAll('button')];
   let size, pieces, selected = 0, boundary, locked = true;
+  let method = 'suggestions';
   const history = [];
 
   const dimensions = ({cols, rows}) => cols + ' × ' + rows;
@@ -23,14 +24,14 @@ export function setupSplitPanel({getSize, download, onPreview}) {
     return element;
   };
   function proposal() {
-    if (mode.value !== 'boundary') return splitTile(pieces, select.value, across.valueAsNumber, down.valueAsNumber);
+    if (method !== 'boundary') return splitTile(pieces, select.value, across.valueAsNumber, down.valueAsNumber);
     if (!boundary) return null;
     return splitTile(pieces, select.value, get('axis').value === 'x' ? [boundary] : 1,
       get('axis').value === 'y' ? [boundary] : 1);
   }
   function render(fromSync = false) {
     const piece = pieces[selected];
-    const byBoundary = mode.value === 'boundary';
+    const byBoundary = method === 'boundary';
     const canSplit = piece.cols >= 4 || piece.rows >= 4;
     const needsDirection = axisSelect.value === 'x' ? piece.cols < 4 : piece.rows < 4;
     if (canSplit && needsDirection) axisSelect.value = axisSelect.value === 'x' ? 'y' : 'x';
@@ -41,8 +42,7 @@ export function setupSplitPanel({getSize, download, onPreview}) {
     get('selected-size').textContent = tr('選択中のピース') + ' ' + (selected + 1) + ' · ' + describe(piece);
     get('summary-count').hidden = pieces.length < 2;
     get('summary-count').textContent = pieces.length + ' ピース';
-    get('counts').hidden = byBoundary;
-    get('count-limits').hidden = byBoundary;
+    get('count-editor').hidden = method !== 'counts';
     get('manual').hidden = !byBoundary;
     get('fieldset').disabled = locked;
     across.max = Math.floor(piece.cols / 2);
@@ -53,7 +53,8 @@ export function setupSplitPanel({getSize, download, onPreview}) {
       candidate.disabled = width > Number(across.max) || height > Number(down.max);
       candidate.hidden = candidate.disabled;
     }
-    get('suggestions').hidden = candidates.every(candidate => candidate.hidden);
+    get('suggestions').hidden = method !== 'suggestions';
+    for (const button of modes.children) button.setAttribute('aria-pressed', String(button.dataset.method === method));
     select.replaceChildren(...pieces.map((item, index) =>
       new Option((index + 1) + ' · ' + dimensions(item), index, false, selected === index)));
     map.style.gridTemplateColumns = 'repeat(' + size.cols + ', minmax(0, 1fr))';
@@ -121,12 +122,11 @@ export function setupSplitPanel({getSize, download, onPreview}) {
   }
   function updateProposal(fromSync = false) {
     const pending = proposal();
-    const byBoundary = mode.value === 'boundary';
+    const byBoundary = method === 'boundary';
     const hasDraft = byBoundary ? boundary !== undefined : across.value !== '1' || down.value !== '1';
     const invalid = !byBoundary && (!across.validity.valid || !down.validity.valid || across.value === '' || down.value === '');
     for (const input of [across, down]) input.setAttribute('aria-invalid', String(!byBoundary && (!input.value || !input.validity.valid)));
     for (const candidate of candidates) candidate.setAttribute('aria-pressed', String(!byBoundary && candidate.dataset.splitCounts === across.value + ',' + down.value));
-    clearDraft.hidden = !hasDraft;
     get('result').hidden = !hasDraft;
     const results = get('preview');
     results.replaceChildren();
@@ -163,7 +163,15 @@ export function setupSplitPanel({getSize, download, onPreview}) {
     const index = Number(select.value);
     if (Number.isInteger(index) && index >= 0 && index < pieces.length) selectPiece(index);
   };
-  mode.onchange = () => { boundary = undefined; message.textContent = ''; render(); };
+  modes.onclick = event => {
+    const button = event.target.closest('[data-method]');
+    if (!button || button.dataset.method === method || locked) return;
+    method = button.dataset.method;
+    across.value = down.value = 1;
+    boundary = undefined;
+    message.textContent = '';
+    render();
+  };
   axisSelect.onchange = () => { boundary = undefined; message.textContent = ''; render(); };
   across.oninput = down.oninput = () => { message.textContent = ''; updateProposal(); };
   get('suggestions').onclick = (event) => {
@@ -171,14 +179,13 @@ export function setupSplitPanel({getSize, download, onPreview}) {
     if (!candidate) return;
     message.textContent = '';
     [across.value, down.value] = candidate.dataset.splitCounts.split(',');
-    mode.value = 'counts';
     render();
   };
   clearDraft.onclick = () => {
     across.value = down.value = 1;
     boundary = undefined;
     render();
-    mode.focus({preventScroll:true});
+    modes.querySelector('[aria-pressed="true"]').focus({preventScroll:true});
     message.textContent = '分割案を消しました。';
   };
   confirm.onclick = () => {
@@ -205,6 +212,7 @@ export function setupSplitPanel({getSize, download, onPreview}) {
       pieces = [wholeTile(size.cols, size.rows)];
       history.length = 0;
       selected = 0;
+      method = 'suggestions';
       across.value = down.value = 1;
       boundary = undefined;
       message.textContent = '';

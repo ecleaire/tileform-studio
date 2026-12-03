@@ -1,53 +1,63 @@
 <!doctype html>
 <html lang="ja">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f5f4f0"><title>Tileform — タイルパーツ設計スタジオ</title><meta name="description" content="縦と横を決めるだけ。角・端・中のSTLパーツを自動配置して、3Dプリント用のタイルを設計。"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23272925'/%3E%3Cpath d='M8 8h7v7H8zm9 0h7v7h-7zM8 17h7v7H8zm9 0h7v7h-7z' fill='%23e6a364'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css?v=1.9.3"><script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script><link rel="stylesheet" href="./history-dialog.css?v=1.9.3"><link rel="stylesheet" href="./typography.css?v=1.9.3"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f5f4f0"><title>Tileform — タイルパーツ設計スタジオ</title><meta name="description" content="縦と横を決めるだけ。角・端・中のSTLパーツを自動配置して、3Dプリント用のタイルを設計。"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23272925'/%3E%3Cpath d='M8 8h7v7H8zm9 0h7v7h-7zM8 17h7v7H8zm9 0h7v7h-7z' fill='%23e6a364'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css?v=1.9.4"><script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script><link rel="stylesheet" href="./history-dialog.css?v=1.9.4"><link rel="stylesheet" href="./typography.css?v=1.9.4"></head>
 <body>
-<header class="header"><a class="brand" href="./" aria-label="Tileform ホーム"><span class="brand-symbol"><i></i><i></i><i></i><i></i></span>TILEFORM<span class="brand-meta"><span class="beta">STUDIO</span><span class="brand-version" aria-label="バージョン 1.9.3">v1.9.3</span></span></a><div class="head-middle"><span class="live-dot"></span>ブラウザでつくる、小さなCAD。</div><div class="header-actions"><button type="button" id="language-toggle" class="text-button" aria-label="Switch to English">EN</button><button class="text-button" id="help-open"><span class="help-icon">?</span>使い方</button></div></header>
+<header class="header"><a class="brand" href="./" aria-label="Tileform ホーム"><span class="brand-symbol"><i></i><i></i><i></i><i></i></span>TILEFORM<span class="brand-meta"><span class="beta">STUDIO</span><span class="brand-version" aria-label="バージョン 1.9.4">v1.9.4</span></span></a><div class="head-middle"><span class="live-dot"></span>ブラウザでつくる、小さなCAD。</div><div class="header-actions"><button type="button" id="language-toggle" class="text-button" aria-label="Switch to English">EN</button><button class="text-button" id="help-open"><span class="help-icon">?</span>使い方</button></div></header>
 <main class="workspace">
 <aside class="inspector">
 <section class="control-section"><div class="section-heading"><h1 class="step-heading"><span class="step-number">01</span>サイズを決める</h1></div><div class="dimension-controls"><div class="dimension-field"><label for="rows">縦 <span>ROWS</span></label><div class="stepper"><button data-axis="rows" data-delta="-1" aria-label="縦を1減らす">−</button><input type="number" id="rows" value="2" min="2" max="32" step="1" inputmode="numeric" aria-label="縦のマス数"><button data-axis="rows" data-delta="1" aria-label="縦を1増やす">＋</button></div></div><div class="multiply">×</div><div class="dimension-field"><label for="cols">横 <span>COLUMNS</span></label><div class="stepper"><button data-axis="cols" data-delta="-1" aria-label="横を1減らす">−</button><input type="number" id="cols" value="4" min="2" max="32" step="1" inputmode="numeric" aria-label="横のマス数"><button data-axis="cols" data-delta="1" aria-label="横を1増やす">＋</button></div></div></div><div class="presets"><span>プリセット</span><button data-size="2,4" class="active">2 × 4</button><button data-size="4,6">4 × 6</button><button data-size="6,6">6 × 6</button></div><p id="input-error" class="field-error" role="alert"></p></section>
 <details id="split-panel">
   <summary>タイルを分割 <span id="split-summary-count" hidden></span></summary>
   <fieldset id="split-fieldset">
-    <legend>分割設定</legend>
-    <label for="split-piece">分割するピース</label>
-    <select id="split-piece"></select>
-    <div id="split-map" aria-label="ピースの配置" role="group"></div>
-    <p id="split-selected-size"></p>
-    <p id="split-too-small" hidden>このピースは分割できません。分割後も各辺に2マス以上必要です。</p>
-    <div id="split-suggestions" aria-label="分割候補" role="group">
-      <button type="button" data-split-counts="2,1">左右に2分割</button>
-      <button type="button" data-split-counts="3,1">左右に3分割</button>
-      <button type="button" data-split-counts="1,2">上下に2分割</button>
-      <button type="button" data-split-counts="2,2">縦横に2分割</button>
-    </div>
-    <div id="split-method">
-    <label for="split-mode">分割方法</label>
-    <select id="split-mode"><option value="counts">分割数を入力</option><option value="boundary">マス境界を指定</option></select>
-    <div id="split-counts">
-      <label for="split-across">横の分割数<input type="number" id="split-across" min="1" value="1" step="1" inputmode="numeric"></label>
-      <label for="split-down">縦の分割数<input type="number" id="split-down" min="1" value="1" step="1" inputmode="numeric"></label>
-    </div>
-    <p id="split-count-limits"></p>
-    <div id="split-manual" hidden>
-      <label for="split-axis">切る方向</label>
-      <select id="split-axis"><option value="x">左右に分ける</option><option value="y">上下に分ける</option></select>
-      <p id="split-boundary-hint"></p>
-      <div id="split-boundaries"></div>
-    </div>
-    </div>
-    <div class="split-result" id="split-result">
-    <p id="split-preview-label">分割案のサイズと個数（横 × 縦）</p>
-    <ul id="split-preview" aria-labelledby="split-preview-label" aria-live="polite"></ul>
-    </div>
-    <div class="split-actions"><button type="button" id="split-confirm">分割を確定</button><button type="button" id="split-undo">1つ戻す</button></div>
-    <button type="button" id="split-clear" hidden>分割案を消す</button>
+    <legend class="split-visually-hidden">分割設定</legend>
+    <section class="split-stage" aria-labelledby="split-piece-heading">
+      <h3 id="split-piece-heading">分割するピース</h3>
+      <select id="split-piece" aria-labelledby="split-piece-heading"></select>
+      <div id="split-map" aria-label="ピースの配置" role="group"></div>
+      <p id="split-selected-size"></p>
+      <p id="split-too-small" hidden>このピースは分割できません。分割後も各辺に2マス以上必要です。</p>
+    </section>
+    <section class="split-stage" id="split-method" aria-labelledby="split-method-heading">
+      <h3 id="split-method-heading">分割方法</h3>
+      <div id="split-mode" role="group" aria-labelledby="split-method-heading">
+        <button type="button" data-method="suggestions" aria-controls="split-suggestions" aria-pressed="true">候補</button>
+        <button type="button" data-method="counts" aria-controls="split-count-editor" aria-pressed="false">分割数</button>
+        <button type="button" data-method="boundary" aria-controls="split-manual" aria-pressed="false">マス境界</button>
+      </div>
+      <div id="split-suggestions" aria-label="分割候補" role="group">
+        <button type="button" data-split-counts="2,1">左右に2分割</button>
+        <button type="button" data-split-counts="3,1">左右に3分割</button>
+        <button type="button" data-split-counts="1,2">上下に2分割</button>
+        <button type="button" data-split-counts="2,2">縦横に2分割</button>
+      </div>
+      <div id="split-count-editor" hidden>
+        <div id="split-counts">
+          <label for="split-across">横の分割数<input type="number" id="split-across" min="1" value="1" step="1" inputmode="numeric"></label>
+          <label for="split-down">縦の分割数<input type="number" id="split-down" min="1" value="1" step="1" inputmode="numeric"></label>
+        </div>
+        <p id="split-count-limits"></p>
+      </div>
+      <div id="split-manual" hidden>
+        <label for="split-axis">切る方向</label>
+        <select id="split-axis"><option value="x">左右に分ける</option><option value="y">上下に分ける</option></select>
+        <p id="split-boundary-hint"></p>
+        <div id="split-boundaries"></div>
+      </div>
+      <div class="split-result" id="split-result" hidden>
+        <p id="split-preview-label">分割案のサイズと個数（横 × 縦）</p>
+        <ul id="split-preview" aria-labelledby="split-preview-label" aria-live="polite"></ul>
+        <div class="split-actions" id="split-draft-actions">
+          <button type="button" id="split-confirm" disabled>分割を確定</button>
+          <button type="button" id="split-clear">分割案を消す</button>
+        </div>
+      </div>
+    </section>
     <p id="split-message" role="status"></p>
-    <div id="split-output" hidden>
-      <h3>ピース別のSTL</h3>
+    <section class="split-stage" id="split-output" hidden aria-labelledby="split-output-heading">
+      <div class="split-output-heading"><h3 id="split-output-heading">確定済みのピース</h3><button type="button" id="split-undo">1つ戻す</button></div>
       <p><span>合計</span> <strong id="split-total"></strong></p>
       <ul id="split-files"></ul><div id="split-feedback"></div>
-    </div>
+    </section>
   </fieldset>
 </details>
 <details id="advanced-settings" class="control-section collapsible-section advanced-settings">
@@ -93,5 +103,5 @@
     <li>Tileform Studio uses <a href="https://threejs.org/" target="_blank" rel="noopener noreferrer">Three.js</a> (MIT) and <a href="https://github.com/elalish/manifold" target="_blank" rel="noopener noreferrer">Manifold</a> (Apache-2.0). Source STL rights belong to their respective owners.</li>
     <li>LEGO® is a trademark of the LEGO Group. Tileform Studio is an independent tool with no affiliation with or endorsement by the LEGO Group.</li>
   </ul></section>
-</div><section class="help-history"><h3>バージョンアップ履歴</h3><p>更新日時と、これまでの主な変更内容を確認できます。</p><a href="./changelog.html">バージョンアップ履歴を見る →</a></section></dialog><dialog id="history-dialog" aria-labelledby="history-title"><button id="history-close" class="dialog-close" aria-label="更新履歴を閉じる" autofocus>×</button><div id="history-content" aria-busy="false"></div><button type="button" id="history-back" class="secondary-button">← 使い方に戻る</button></dialog><script type="module" src="./app.js?v=1.9.3"></script>
+</div><section class="help-history"><h3>バージョンアップ履歴</h3><p>更新日時と、これまでの主な変更内容を確認できます。</p><a href="./changelog.html">バージョンアップ履歴を見る →</a></section></dialog><dialog id="history-dialog" aria-labelledby="history-title"><button id="history-close" class="dialog-close" aria-label="更新履歴を閉じる" autofocus>×</button><div id="history-content" aria-busy="false"></div><button type="button" id="history-back" class="secondary-button">← 使い方に戻る</button></dialog><script type="module" src="./app.js?v=1.9.4"></script>
 </body></html>
