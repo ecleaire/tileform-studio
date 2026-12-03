@@ -1,4 +1,7 @@
 const english = {
+  "ピース別のSTLへ ↓": "Go to piece STLs ↓",
+  "タイル全体のSTLをダウンロード": "Download full tile STL",
+  "タイル全体をひとつの立体として出力します。OBJ・GLBもタイル全体です。": "Export the full tile as one solid. OBJ and GLB also export the full tile.",
   "横の分割数を減らす": "Decrease splits across",
   "横の分割数を増やす": "Increase splits across",
   "縦の分割数を減らす": "Decrease splits down",
@@ -40,7 +43,7 @@ const english = {
   "確定後のサイズと個数（横 × 縦）": "Resulting size (width × height) and quantity",
   "Tileform — タイルパーツ設計スタジオ": "Tileform — Tile Design Studio",
   "Tileform ホーム": "Tileform home",
-  "バージョン 1.9.7": "Version 1.9.7",
+  "バージョン 1.9.8": "Version 1.9.8",
   "ブラウザでつくる、小さなCAD。": "Tile design in your browser",
   "使い方": "Help",
   "サイズを決める": "Set the size",

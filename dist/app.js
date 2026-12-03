@@ -1,11 +1,11 @@
-import './history-dialog.js?v=1.9.7';
-import {setupSplitPanel} from './split-panel.js?v=1.9.7';
-import {drawSplitPreview} from './split-preview.js?v=1.9.7';
-import {tr, setupLanguage} from './language.js?v=1.9.7';
+import './history-dialog.js?v=1.9.8';
+import {setupSplitPanel} from './split-panel.js?v=1.9.8';
+import {drawSplitPreview} from './split-preview.js?v=1.9.8';
+import {tr, setupLanguage} from './language.js?v=1.9.8';
 import * as THREE from 'three';
 import {OrbitControls} from './vendor/OrbitControls.js';
-import {placements,parseSTL,PITCH,HEIGHT,stepSize,maxTileSize,tileSpan} from './core.js?v=1.9.7';
-import {DEFAULT_SETTINGS,SETTINGS_KEY,readSettings,writeSettings} from './settings.js?v=1.9.7';
+import {placements,parseSTL,PITCH,HEIGHT,stepSize,maxTileSize,tileSpan} from './core.js?v=1.9.8';
+import {DEFAULT_SETTINGS,SETTINGS_KEY,readSettings,writeSettings} from './settings.js?v=1.9.8';
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
 let restored;try{restored=readSettings(localStorage);}catch{restored={...DEFAULT_SETTINGS};}
 const state={...restored,explode:false,view:'iso'},sources={},geometries={},outlines={},materials={},meshes=[];
@@ -218,9 +218,16 @@ const syncSplit = setupSplitPanel({
     const layoutChanged=splitPreview?.pieces!==preview.pieces;
     splitPreview=preview;
     if(loaded&&layoutChanged&&!fromSync)assemble();
+    if(layoutChanged)updateWholeExport();
     refreshSplitPreview();
   }
 });
+function updateWholeExport(){
+  const hasSplit=splitPreview.pieces.length>1;
+  $('#whole-export-note').hidden=hasSplit;
+  $('#whole-export-split-note').hidden=!hasSplit;
+  if(!busy)$('#export span').textContent=hasSplit?'タイル全体のSTLをダウンロード':'STLをダウンロード';
+}
 function applyInput(){const rows=Number($('#rows').value),cols=Number($('#cols').value);try{placements(rows,cols);$('#input-error').textContent='';state.rows=rows;state.cols=cols;saveSettings();syncSplit(!loaded||busy);if(loaded){assemble();fit();}$$('#export,[data-export-format]').forEach(el=>{el.disabled=!loaded||busy;});}catch(e){$('#input-error').textContent=e.message;syncSplit(true);$$('#export,[data-export-format]').forEach(el=>{el.disabled=true;});}}
 function setSizeInputLocked(locked){$$('#rows,#cols,.stepper button,[data-size],#plate-max,#settings-reset,#model-version').forEach(el=>{el.disabled=locked;});$('#plate-max').disabled=locked||Boolean($('#plate-error').textContent);}
 function showExportProgress(progress){
@@ -237,7 +244,7 @@ async function exportSTL(format='stl', piece=state){
   $('#export-progress').hidden=false;$('#export-cancel').hidden=false;showExportProgress({value:0,stage:'準備中'});$('#export-status').textContent='';
   try{
     const result=await new Promise((resolve,reject)=>{
-      job.reject=reject;job.worker=new Worker(new URL('./export-worker.js?v=1.9.7',import.meta.url),{type:'module'});
+      job.reject=reject;job.worker=new Worker(new URL('./export-worker.js?v=1.9.8',import.meta.url),{type:'module'});
       job.worker.onmessage=({data})=>{if(activeExport!==job)return;if(data.progress)showExportProgress(data.progress);if(data.error)reject(new Error(data.error));if(data.result)resolve(data.result);};
       job.worker.onerror=e=>reject(new Error(e.message||'出力処理を開始できませんでした。'));job.worker.postMessage({sources,rows,cols,modelVersion,format});
     });
@@ -247,7 +254,7 @@ async function exportSTL(format='stl', piece=state){
     if(e.name==='AbortError'){$('#export-phase').textContent='キャンセルしました';$('#export-status').textContent='出力をキャンセルしました。サイズを変えて再実行できます。';}
     else{$('#export-phase').textContent='出力に失敗しました';$('#export-status').textContent=`出力できませんでした：${e.message}`;}
   }finally{
-    job.worker?.terminate();if(activeExport===job)activeExport=null;busy=false;setSizeInputLocked(false);$('#export-cancel').hidden=true;$('#export span').textContent='STLをダウンロード';applyInput();
+    job.worker?.terminate();if(activeExport===job)activeExport=null;busy=false;setSizeInputLocked(false);$('#export-cancel').hidden=true;updateWholeExport();applyInput();
   }
 }
 $('#parts-toggle').onclick=()=>{const expanded=$('#parts-toggle').getAttribute('aria-expanded')!=='true';$('#parts-toggle').setAttribute('aria-expanded',String(expanded));$('#parts-details').classList.toggle('is-expanded',expanded);$('#parts-toggle').innerHTML=expanded?'パーツの内訳を閉じる<span aria-hidden="true">−</span>':'パーツの内訳を表示<span aria-hidden="true">＋</span>';};
@@ -292,7 +299,7 @@ setupLanguage(()=>{syncSplit(!loaded||busy||Boolean($('#input-error').textConten
 try{
   init();await Promise.all(['v4','v3.2','v2'].flatMap(version=>['corner','edge','center'].map(async type=>{
     const path=version==='v4'?'./assets/':version==='v3.2'?'./assets/v3/':'./assets/v2/';
-    const res=await fetch(path+type+'.stl?v=1.9.7');if(!res.ok)throw new Error('STLを読み込めませんでした。');
+    const res=await fetch(path+type+'.stl?v=1.9.8');if(!res.ok)throw new Error('STLを読み込めませんでした。');
     const source=parseSTL(await res.arrayBuffer(),type,version),g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(source.positions,3));g.computeVertexNormals();addReliefColors(g);
     sourceSets[version][type]=source;geometrySets[version][type]=g;outlineSets[version][type]=new THREE.EdgesGeometry(g,30);
   })));

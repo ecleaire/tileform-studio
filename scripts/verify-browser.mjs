@@ -417,6 +417,13 @@ try{
   await setField('split-down','2');
   await click('#split-confirm');
   assert.deepEqual(await counts(),[['4,8',2],['4,4',2]]);
+  assert.equal(await evaluate("document.querySelector('#split-output').parentElement.className"),'export-section');
+  assert.match(await evaluate("document.querySelector('#export').textContent"),/タイル全体のSTL/);
+  await click('#split-go-to-print');
+  assert.equal(await evaluate('document.activeElement.id'),'split-output-heading');
+  await click('#split-panel>summary');
+  assert.equal(await evaluate("document.querySelector('#split-panel').open"),false);
+  assert.equal(await evaluate("document.querySelector('#split-output').checkVisibility()"),true);
   for (const rows of [8,4]) {
     await evaluate("window.__lastExport=null");
     await click('#split-files [data-size="4,'+rows+'"] button');
@@ -434,6 +441,7 @@ try{
     assert.deepEqual(extents,[31.2,8*rows-.8]);
   }
   await setField('cols','10');
+  await click('#split-panel>summary');
   assert.match(await evaluate("document.querySelector('[data-split-counts=\"2,2\"] .split-candidate-size').textContent"),/5 × 4 マス · 4 個/);
   await click('[data-split-counts="2,2"]');
   await click('#split-confirm');
@@ -478,6 +486,7 @@ try{
   assert.deepEqual(await counts(),[['5,4',4]],'clearing a proposal preserves applied cuts');
   await click('#split-restart');
   assert.equal(await evaluate("document.querySelector('#split-output').hidden"),true);
+  assert.doesNotMatch(await evaluate("document.querySelector('#export').textContent"),/タイル全体/);
   assert.equal(await evaluate("document.querySelector('#split-undo').disabled"),false);
   assert.deepEqual(await previewLayers(),[]);
   assert.deepEqual(await partCounts(),[4,28,48]);
@@ -503,7 +512,7 @@ try{
   }
   const beforeHistory=await evaluate("({url:location.href,name:document.querySelector('#project-name').textContent,scroll:document.querySelector('#help').scrollTop})");
   await evaluate("document.querySelector('.help-history a').click()");
-  await poll(()=>evaluate("document.querySelector('#history-dialog').open && document.querySelectorAll('#history-dialog .release').length===29"),'history popup');
+  await poll(()=>evaluate("document.querySelector('#history-dialog').open && document.querySelectorAll('#history-dialog .release').length===30"),'history popup');
   assert.equal(await evaluate("document.querySelector('#help').open"),false);
   assert.equal(await evaluate("location.href"),beforeHistory.url);
   assert.equal(await evaluate("document.querySelector('#project-name').textContent"),beforeHistory.name);
@@ -521,7 +530,7 @@ try{
   await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
   await poll(()=>evaluate("document.querySelector('#help').open && !document.querySelector('#history-dialog').open"),'escape returns to help');
   await send('Page.navigate',{url:origin+'/changelog.html'});
-  await poll(()=>evaluate("document.querySelectorAll('.release').length===29"),'release history');
+  await poll(()=>evaluate("document.querySelectorAll('.release').length===30"),'release history');
   assert.equal(await evaluate("document.querySelector('.release-version').textContent"),'v'+version);
   assert.equal(await evaluate("[...document.querySelectorAll('time')].every(t=>!Number.isNaN(Date.parse(t.dateTime))&&/\\d{4}\\/\\d{2}\\/\\d{2} \\d{2}:\\d{2}/.test(t.textContent))"),true);
   for(const width of [320,390,1280]){

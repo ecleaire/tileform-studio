@@ -1,6 +1,6 @@
-import {tileSpan} from './core.js?v=1.9.7';
-import {wholeTile, splitTile, groupPieces} from './split.js?v=1.9.7';
-import {tr} from './language.js?v=1.9.7';
+import {tileSpan} from './core.js?v=1.9.8';
+import {wholeTile, splitTile, groupPieces} from './split.js?v=1.9.8';
+import {tr} from './language.js?v=1.9.8';
 
 export function setupSplitPanel({getSize, download, onPreview}) {
   const panel = document.querySelector('#split-panel');
@@ -9,6 +9,9 @@ export function setupSplitPanel({getSize, download, onPreview}) {
   const confirm = get('confirm'), undo = get('undo'), modes = get('mode');
   const clearDraft = get('clear'), message = get('message'), axisSelect = get('axis');
   const restart = get('restart');
+  const goToPrint = get('go-to-print');
+  const output = document.querySelector('#split-output');
+  const printHeading = output.querySelector('#split-output-heading');
   const steppers = [...get('counts').querySelectorAll('[data-count]')];
   const candidates = [...get('suggestions').querySelectorAll('button')];
   let size, pieces, selected = 0, boundary, locked = true;
@@ -140,9 +143,9 @@ export function setupSplitPanel({getSize, download, onPreview}) {
     undo.disabled = !history.length;
     restart.hidden = pieces.length === 1;
     get('history-actions').hidden = !history.length;
-    get('output').hidden = pieces.length === 1;
-    get('total').textContent = pieces.reduce((sum, item) => sum + item.cols * item.rows, 0) + ' ' + tr('マス');
-    get('files').replaceChildren(...groupPieces(pieces).map(group => {
+    output.hidden = goToPrint.hidden = pieces.length === 1;
+    output.querySelector('#split-total').textContent = pieces.reduce((sum, item) => sum + item.cols * item.rows, 0) + ' ' + tr('マス');
+    output.querySelector('#split-files').replaceChildren(...groupPieces(pieces).map(group => {
       const row = resultRow(group);
       row.dataset.size = group.cols + ',' + group.rows;
       row.dataset.count = group.count;
@@ -209,6 +212,11 @@ export function setupSplitPanel({getSize, download, onPreview}) {
   };
   axisSelect.onchange = () => { boundary = undefined; message.textContent = ''; render(); };
   across.oninput = down.oninput = () => { message.textContent = ''; updateProposal(); };
+  goToPrint.onclick = () => {
+    if (output.hidden) return;
+    printHeading.focus({preventScroll:true});
+    printHeading.scrollIntoView({block:'start'});
+  };
   for (const stepper of steppers) {
     stepper.onclick = () => {
       if (locked) return;
