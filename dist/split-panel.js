@@ -1,6 +1,6 @@
-import {tileSpan} from './core.js?v=1.9.4';
-import {wholeTile, splitTile, groupPieces} from './split.js?v=1.9.4';
-import {tr} from './language.js?v=1.9.4';
+import {tileSpan} from './core.js?v=1.9.5';
+import {wholeTile, splitTile, groupPieces} from './split.js?v=1.9.5';
+import {tr} from './language.js?v=1.9.5';
 
 export function setupSplitPanel({getSize, download, onPreview}) {
   const panel = document.querySelector('#split-panel');
@@ -39,19 +39,27 @@ export function setupSplitPanel({getSize, download, onPreview}) {
     axisSelect.options[1].disabled = piece.rows < 4;
     get('method').hidden = !canSplit;
     get('too-small').hidden = canSplit;
-    get('selected-size').textContent = tr('選択中のピース') + ' ' + (selected + 1) + ' · ' + describe(piece);
+    const selection = pieces.length === 1 ? tr('タイル全体') : tr('選択中のピース') + ' ' + (selected + 1);
+    get('selected-size').textContent = selection + ' · ' + describe(piece);
+    get('picker').hidden = pieces.length === 1;
     get('summary-count').hidden = pieces.length < 2;
     get('summary-count').textContent = pieces.length + ' ピース';
     get('count-editor').hidden = method !== 'counts';
     get('manual').hidden = !byBoundary;
+    const mapSlot = get(byBoundary && canSplit ? 'cut-map' : 'overview');
+    if (map.parentElement !== mapSlot) mapSlot.append(map);
     get('fieldset').disabled = locked;
     across.max = Math.floor(piece.cols / 2);
     down.max = Math.floor(piece.rows / 2);
     get('count-limits').textContent = tr('分割数の上限') + ' ' + across.max + ' × ' + down.max;
     for (const candidate of candidates) {
       const [width, height] = candidate.dataset.splitCounts.split(',').map(Number);
-      candidate.disabled = width > Number(across.max) || height > Number(down.max);
+      const planned = splitTile([piece], 0, width, height);
+      candidate.disabled = !planned;
       candidate.hidden = candidate.disabled;
+      candidate.querySelector('.split-candidate-size').textContent = planned
+        ? groupPieces(planned).map(item => dimensions(item) + ' ' + tr('マス') + ' · ' + item.count + ' ' + tr('個')).join(' / ')
+        : '';
     }
     get('suggestions').hidden = method !== 'suggestions';
     for (const button of modes.children) button.setAttribute('aria-pressed', String(button.dataset.method === method));

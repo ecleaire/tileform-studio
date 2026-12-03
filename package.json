@@ -1,1 +1,1 @@
-{"name":"tileform-studio","version":"1.9.4","private":true,"type":"module","scripts":{"dev":"node scripts/serve.mjs","test":"node scripts/verify.mjs"}}
+{"name":"tileform-studio","version":"1.9.5","private":true,"type":"module","scripts":{"dev":"node scripts/serve.mjs","test":"node scripts/verify.mjs"}}
