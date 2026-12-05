@@ -202,6 +202,8 @@ body{font-size:16px}.presets{display:grid;grid-template-columns:repeat(3,minmax(
 #split-key-draft:before{border-top:3px dashed #b84c15!important}
 @media(max-width:760px){
   #split-preview-key{top:125px;left:12px;right:auto}
+  .view-top{top:12px}
+  .view-buttons button{min-height:44px}
   .workspace:has(#split-panel[open]) .studio{display:contents}
   .workspace:has(#split-panel[open]) .viewport{order:-1;position:sticky;top:0;z-index:4;height:clamp(240px,35svh,292px);border-bottom:1px solid var(--line)}
   .workspace:has(#split-panel[open]) .assembly{order:1}
@@ -209,4 +211,9 @@ body{font-size:16px}.presets{display:grid;grid-template-columns:repeat(3,minmax(
   .workspace:has(#split-panel[open]) #split-preview-key{top:auto;bottom:8px}
   #split-panel :is(button,input,select){scroll-margin-top:clamp(250px,37svh,305px)}
   .workspace:has(#split-panel[open]) #split-output h3{scroll-margin-top:clamp(250px,37svh,305px)}
+}
+@media(max-width:760px) and (max-height:520px){
+  .workspace:has(#split-panel[open]) .viewport{position:relative;top:auto}
+  #split-panel :is(button,input,select),
+  .workspace:has(#split-panel[open]) #split-output h3{scroll-margin-top:12px}
 }

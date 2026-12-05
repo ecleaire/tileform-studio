@@ -451,6 +451,20 @@ try{
   await click('#split-confirm');
   assert.deepEqual(await counts(),[['5,4',4]]);
   await send('Emulation.setDeviceMetricsOverride',{width:320,height:844,deviceScaleFactor:1,mobile:true});
+  const mobileControls = await evaluate(`(()=>{
+    const views = document.querySelector('.view-buttons');
+    return {
+      touch: [...views.querySelectorAll('button')].every(button=>button.getBoundingClientRect().height>=44),
+      viewBottom: views.getBoundingClientRect().bottom,
+      toolsTop: document.querySelector('.viewport-tools').getBoundingClientRect().top
+    };
+  })()`);
+  assert.equal(mobileControls.touch,true);
+  assert.ok(mobileControls.viewBottom<=mobileControls.toolsTop,'mobile preview controls must not overlap');
+  await send('Emulation.setDeviceMetricsOverride',{width:640,height:360,deviceScaleFactor:1,mobile:true});
+  await poll(()=>evaluate("getComputedStyle(document.querySelector('.viewport')).position==='relative'"),'short-screen preview scrolls with controls');
+  await send('Emulation.setDeviceMetricsOverride',{width:320,height:844,deviceScaleFactor:1,mobile:true});
+  await poll(()=>evaluate("getComputedStyle(document.querySelector('.viewport')).position==='sticky'"),'portrait preview remains visible');
   await setField('split-axis','x','change');
   await click('[data-method="boundary"]');
   const tap = await evaluate(`(async()=>{
@@ -537,7 +551,7 @@ try{
   }
   const beforeHistory=await evaluate("({url:location.href,name:document.querySelector('#project-name').textContent,scroll:document.querySelector('#help').scrollTop})");
   await evaluate("document.querySelector('.help-history a').click()");
-  await poll(()=>evaluate("document.querySelector('#history-dialog').open && document.querySelectorAll('#history-dialog .release').length===35"),'history popup');
+  await poll(()=>evaluate("document.querySelector('#history-dialog').open && document.querySelectorAll('#history-dialog .release').length===36"),'history popup');
   assert.equal(await evaluate("document.querySelector('#help').open"),false);
   assert.equal(await evaluate("location.href"),beforeHistory.url);
   assert.equal(await evaluate("document.querySelector('#project-name').textContent"),beforeHistory.name);
@@ -555,7 +569,7 @@ try{
   await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape',windowsVirtualKeyCode:27});
   await poll(()=>evaluate("document.querySelector('#help').open && !document.querySelector('#history-dialog').open"),'escape returns to help');
   await send('Page.navigate',{url:origin+'/changelog.html'});
-  await poll(()=>evaluate("document.querySelectorAll('.release').length===35"),'release history');
+  await poll(()=>evaluate("document.querySelectorAll('.release').length===36"),'release history');
   assert.equal(await evaluate("document.querySelector('.release-version').textContent"),'v'+version);
   assert.equal(await evaluate("[...document.querySelectorAll('time')].every(t=>!Number.isNaN(Date.parse(t.dateTime))&&/\\d{4}\\/\\d{2}\\/\\d{2} \\d{2}:\\d{2}/.test(t.textContent))"),true);
   for(const width of [320,390,1280]){

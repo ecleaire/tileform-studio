@@ -53,7 +53,7 @@ const english = {
   "確定後のサイズと個数（横 × 縦）": "Resulting size (width × height) and quantity",
   "Tileform — タイルパーツ設計スタジオ": "Tileform — Tile Design Studio",
   "Tileform ホーム": "Tileform home",
-  "バージョン 1.9.13": "Version 1.9.13",
+  "バージョン 1.9.14": "Version 1.9.14",
   "使い方": "Help",
   "サイズを決める": "Set the size",
   "縦": "Height",
