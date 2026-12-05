@@ -1,4 +1,5 @@
 const english = {
+  "保存した分割を復元しました。": "Your saved split was restored.",
   "3Dプリント用タイル設計・STL作成 | Tileform Studio": "3D Printable Brick Tile Designer and STL Export | Tileform Studio",
   "作り方ガイド": "Japanese guide",
   "造形範囲に合わせる": "Fit the build area",
@@ -51,7 +52,7 @@ const english = {
   "確定後のサイズと個数（横 × 縦）": "Resulting size (width × height) and quantity",
   "Tileform — タイルパーツ設計スタジオ": "Tileform — Tile Design Studio",
   "Tileform ホーム": "Tileform home",
-  "バージョン 1.9.11": "Version 1.9.11",
+  "バージョン 1.9.12": "Version 1.9.12",
   "ブラウザでつくる、小さなCAD。": "Tile design in your browser",
   "使い方": "Help",
   "サイズを決める": "Set the size",

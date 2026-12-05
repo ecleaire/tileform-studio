@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {DEFAULT_SETTINGS,SETTINGS_KEY,readSettings,writeSettings} from '../dist/settings.js';
+import {DEFAULT_SETTINGS,SETTINGS_KEY,readSettings,writeSettings,readSplitLayout,writeSplitLayout} from '../dist/settings.js';
 import {maxTileSize,tileSpan} from '../dist/core.js';
 let value=null;const storage={getItem:()=>value,setItem:(key,input)=>{assert.equal(key,SETTINGS_KEY);value=input;}};
 assert.deepEqual(readSettings(storage),DEFAULT_SETTINGS);
@@ -28,3 +28,19 @@ for(const legacy of ['v3','v3.1','v3.2']){value=JSON.stringify({version:1,settin
 
 assert.equal(tileSpan(4,'v4'),31.2);assert.equal(tileSpan(2,'v4'),15.2);
 for(const selected of ['v4','v3.2','v2']){const state={...DEFAULT_SETTINGS,modelVersion:selected};assert.equal(writeSettings(storage,state),true);assert.equal(JSON.parse(value).version,2);assert.equal(readSettings(storage).modelVersion,selected);}
+
+const splitStorage=new Map();
+const layoutStorage={getItem:key=>splitStorage.get(key),setItem:(key,data)=>splitStorage.set(key,data),removeItem:key=>splitStorage.delete(key)};
+const tile={cols:6,rows:4};
+const layout=[{x:0,y:0,cols:2,rows:4},{x:2,y:0,cols:4,rows:4}];
+assert.equal(writeSplitLayout(layoutStorage,tile,layout),true);
+assert.deepEqual(readSplitLayout(layoutStorage,tile),layout);
+assert.equal(readSplitLayout(layoutStorage,{...tile,cols:8}),null);
+for(const invalid of [[layout[0],{...layout[1],x:1}],[layout[0],{...layout[1],cols:3}],[layout[0],null]]){
+  writeSplitLayout(layoutStorage,tile,invalid);
+  assert.equal(readSplitLayout(layoutStorage,tile),null);
+}
+writeSplitLayout(layoutStorage,tile,[{x:0,y:0,...tile}]);
+assert.equal(splitStorage.size,0);
+assert.equal(readSplitLayout(blocked,tile),null);
+assert.equal(writeSplitLayout(blocked,tile,layout),false);

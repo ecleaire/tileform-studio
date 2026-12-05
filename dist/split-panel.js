@@ -1,6 +1,7 @@
-import {maxTileSize, tileSpan} from './core.js?v=1.9.11';
-import {wholeTile, splitTile, groupPieces, getPlateFit, suggestPlateSplit} from './split.js?v=1.9.11';
-import {tr} from './language.js?v=1.9.11';
+import {maxTileSize, tileSpan} from './core.js?v=1.9.12';
+import {wholeTile, splitTile, groupPieces, getPlateFit, suggestPlateSplit} from './split.js?v=1.9.12';
+import {tr} from './language.js?v=1.9.12';
+import {readSplitLayout, writeSplitLayout} from './settings.js?v=1.9.12';
 
 export function setupSplitPanel({getSize, download, onPreview}) {
   const panel = document.querySelector('#split-panel');
@@ -152,7 +153,7 @@ export function setupSplitPanel({getSize, download, onPreview}) {
     updateProposal(fromSync);
     undo.disabled = !history.length;
     restart.hidden = pieces.length === 1;
-    get('history-actions').hidden = !history.length;
+    get('history-actions').hidden = !history.length && pieces.length === 1;
     output.hidden = goToPrint.hidden = pieces.length === 1;
     output.querySelector('#split-total').textContent = pieces.reduce((sum, item) => sum + item.cols * item.rows, 0) + ' ' + tr('マス');
     output.querySelector('#split-print-plate').textContent = tr('設定中の造形範囲') + ' ' + size.plateWidth + ' × ' + size.plateDepth + ' mm';
@@ -260,6 +261,7 @@ export function setupSplitPanel({getSize, download, onPreview}) {
     if (!result || locked) return;
     history.push({pieces, selected, method});
     pieces = result;
+    saveLayout();
     selectPiece(selected);
     undo.focus({preventScroll:true});
     message.textContent = '分割を確定しました。';
@@ -268,6 +270,7 @@ export function setupSplitPanel({getSize, download, onPreview}) {
     if (pieces.length < 2 || locked) return;
     history.push({pieces, selected, method});
     pieces = [wholeTile(size.cols, size.rows)];
+    saveLayout();
     method = 'suggestions';
     selectPiece(0);
     undo.focus({preventScroll:true});
@@ -277,22 +280,31 @@ export function setupSplitPanel({getSize, download, onPreview}) {
     if (!history.length || locked) return;
     const previous = history.pop();
     pieces = previous.pieces;
+    saveLayout();
     method = previous.method;
     selectPiece(previous.selected);
     (undo.disabled ? modes.querySelector('[aria-pressed="true"]') : undo).focus({preventScroll:true});
     message.textContent = '直前の操作を取り消しました。';
   };
+  function saveLayout(){
+    try{writeSplitLayout(localStorage,size,pieces);}catch{}
+  }
   function sync(disabled, reset = false) {
     const next = getSize();
     if (reset || !size || size.cols !== next.cols || size.rows !== next.rows) {
+      let restored = null;
+      if (!size && !reset) {
+        try{restored = readSplitLayout(localStorage,next);}catch{}
+      }
       size = next;
-      pieces = [wholeTile(size.cols, size.rows)];
+      pieces = restored || [wholeTile(size.cols, size.rows)];
+      if (reset || !restored) saveLayout();
       history.length = 0;
       selected = 0;
       method = 'suggestions';
       across.value = down.value = 1;
       boundary = undefined;
-      message.textContent = '';
+      message.textContent = restored ? '保存した分割を復元しました。' : '';
     }
     size = next;
     capacity = maxTileSize(size.plateWidth, size.plateDepth, size.modelVersion);
