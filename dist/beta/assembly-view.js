@@ -157,8 +157,12 @@ export function createView(host,selectCell,movePart,canMove) {
     return [Math.round((point.x-drag.start.x)/PITCH),Math.round((drag.start.y-point.y)/PITCH)];
   }
   canvas.addEventListener('pointerdown',event=>{
-    if (!event.isPrimary || event.button!==0) return;
-    press = [event.clientX,event.clientY];
+    if (!event.isPrimary) {
+      if (press) press.multitouch = true;
+      return;
+    }
+    if (event.button!==0) return;
+    press = {id:event.pointerId,x:event.clientX,y:event.clientY,moved:false,multitouch:false};
     const point = pointerPoint(event);
     const hit = ray.intersectObjects(model.children,false).find(hit=>hit.object.userData.cell!==undefined);
     const source = hit?.object.userData.cell ?? cellAt(point);
@@ -170,8 +174,13 @@ export function createView(host,selectCell,movePart,canMove) {
     canvas.setPointerCapture(event.pointerId);
     event.stopImmediatePropagation();
   },true);
+  function isTap(event) {
+    return press?.id===event.pointerId && !press.moved && !press.multitouch &&
+      Math.hypot(event.clientX-press.x,event.clientY-press.y)<=4;
+  }
   canvas.addEventListener('pointermove',event=>{
-    if (!drag || drag.id!==event.pointerId || !canMove()) return;
+    if (press?.id===event.pointerId && Math.hypot(event.clientX-press.x,event.clientY-press.y)>4) press.moved = true;
+    if (!drag || drag.id!==event.pointerId || press.multitouch || !canMove()) return;
     const offset = dragOffset(event);
     if (!offset) return;
     selectionFrame.position.set(offset[0]*PITCH,-offset[1]*PITCH,0);
@@ -179,15 +188,19 @@ export function createView(host,selectCell,movePart,canMove) {
     draw();
   });
   function finish(event) {
-    if (!drag || drag.id!==event.pointerId) return;
+    if (!drag || drag.id!==event.pointerId) {
+      if (event.type!=='pointerup' && press?.id===event.pointerId) press = null;
+      return;
+    }
     const {source,meshes} = drag;
     const offset = dragOffset(event);
-    const click = Math.hypot(event.clientX-press[0],event.clientY-press[1])<=4;
+    const click = isTap(event);
+    const cancelled = event.type!=='pointerup' || press.multitouch;
     drag = press = null;
     meshes.forEach(mesh=>mesh.position.set(0,0,0));
     highlight();
     event.stopImmediatePropagation();
-    if (event.type!=='pointerup') return;
+    if (cancelled) return;
     if (click) return selectCell(source);
     if (!offset || !canMove()) return;
     const x=source%boardSize+offset[0], y=Math.floor(source/boardSize)+offset[1];
@@ -197,8 +210,8 @@ export function createView(host,selectCell,movePart,canMove) {
   canvas.addEventListener('lostpointercapture',finish,true);
   canvas.addEventListener('pointerup',finish,true);
   canvas.addEventListener('pointerup',event=>{
-    if (!press) return;
-    const click = Math.hypot(event.clientX-press[0],event.clientY-press[1])<=4;
+    if (press?.id!==event.pointerId) return;
+    const click = isTap(event);
     press = null;
     const target = cellAt(pointerPoint(event));
     if (click && target!==undefined) selectCell(target);

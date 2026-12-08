@@ -617,6 +617,20 @@ try{
     const box=canvas.getBoundingClientRect();
     return {x:box.left+(point.x+1)*box.width/2,y:box.top+(1-point.y)*box.height/2};
   })()`);
+  // Orbit out and back to the starting pixel while a beam is armed.
+  const orbitStart = await screenPoint(80,-80);
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...orbitStart});
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,x:orbitStart.x+24,y:orbitStart.y+12});
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,...orbitStart});
+  await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...orbitStart});
+  assert.equal(await evaluate("document.querySelectorAll('.maker-cell .maker-piece:not([hidden])').length"),0,'rotating the view must not place a beam');
+  const finger = {...orbitStart,id:1}, secondFinger = {...orbitStart,x:orbitStart.x+36,id:2};
+  for (const [type,touchPoints] of [['touchStart',[finger]],['touchStart',[finger,secondFinger]],['touchMove',[finger,{...secondFinger,x:secondFinger.x+12}]],['touchEnd',[finger]],['touchEnd',[]]]) {
+    await send('Input.dispatchTouchEvent',{type,touchPoints});
+  }
+  assert.equal(await evaluate("document.querySelectorAll('.maker-cell .maker-piece:not([hidden])').length"),0,'pinching with a stationary first finger must not place a beam');
+  await click('#maker-iso');
+  await click('#maker-top');
   const target = await screenPoint(8,-24);
   for (const type of ['mousePressed','mouseReleased']) await send('Input.dispatchMouseEvent',{type,button:'left',clickCount:1,...target});
   assert.equal(await evaluate("document.querySelectorAll('.maker-cell .maker-piece:not([hidden])').length"),4);
