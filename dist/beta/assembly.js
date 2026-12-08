@@ -157,7 +157,14 @@ palette.forEach(button=>button.onclick=()=>{
 });
 function readBeam() {
   const inputs = ['holes','diameter','thickness'].map(beamInput);
-  if (!inputs.every(input=>input.reportValidity())) return null;
+  const invalid = inputs.find(input => !input.validity.valid);
+  if (invalid) {
+    dimensionTab(true);
+    if (invalid.closest('details')) beamInput('advanced').open = true;
+    invalid.focus();
+    invalid.reportValidity();
+    return null;
+  }
   const [length,diameter,thickness] = inputs.map(input=>input.valueAsNumber);
   return {length,diameter,thickness,direction:Number(beamInput('direction').value)};
 }
@@ -185,6 +192,7 @@ function placeBeam(x,y,design,old=[]) {
       turn:first?(direction+3)%4:last?(direction+1)%4:0,beam,offset,direction,diameter,thickness});
   }
   edit(next,cellKey(x,y));
+  return true;
 }
 beamInput('apply').onclick = ()=>{
   const group = groupOf(cells.get(selected));
@@ -198,7 +206,10 @@ function movePart(source,index) {
   const group = groupOf(piece);
   if (group.length) {
     const dx = x-piece.x, dy = y-piece.y;
-    placeBeam(group[0].x+dx,group[0].y+dy,{...group[0],length:group.length},group);
+    if (placeBeam(group[0].x+dx,group[0].y+dy,{...group[0],length:group.length},group)) {
+      loadBeam(group);
+      showBeamOptions();
+    }
     return;
   }
   if (cells.has(index)) {
@@ -332,11 +343,7 @@ render();
 
 // Keep grid editing available while the 3D renderer starts.
 import('./assembly-view.js?v=4').then(({createView}) => {
-  const update = createView(document.querySelector('#maker-view'),selectCell,(source,target)=>{
-    const group = groupOf(cells.get(source));
-    if (group.length) loadBeam(group);
-    movePart(source,target);
-  },()=>!activeShape);
+  const update = createView(document.querySelector('#maker-view'),selectCell,movePart,()=>!activeShape);
   refreshView = () => update(cells,selected);
   refreshView();
 }).catch(() => {

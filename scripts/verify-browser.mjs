@@ -558,6 +558,12 @@ try{
   await setField('beam-holes','4');
   assert.equal(await evaluate("document.querySelector('#beam-diameter').checkVisibility()"),false);
   await click('#beam-advanced summary');
+  // An invalid dimension can be hidden behind both the direction tab and Advanced settings.
+  await setField('beam-diameter','8');
+  await click('#beam-advanced summary');
+  await click('#direction-tab');
+  await click('[data-cell="64"]');
+  assert.equal(await evaluate("document.querySelector('#length-panel').checkVisibility() && document.querySelector('#beam-advanced').open && document.activeElement.id==='beam-diameter'"),true);
   await setField('beam-diameter','5');
   await setField('beam-thickness','6');
   await click('#maker-top');
@@ -594,6 +600,20 @@ try{
   assert.equal((await frameState()).dy,-16);
   await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...drop});
   assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.maker-cell')).filter(el=>!el.firstElementChild.hidden).map(el=>Number(el.dataset.cell))"),[106,107,108,109,110,111]);
+  // Drag a different beam onto the selected beam. A rejected move must preserve its inspector.
+  await click('[name="maker-shape"][value="beam"]');
+  await setField('beam-holes','3');
+  await click('[data-cell="169"]');
+  await click('[name="maker-shape"][value="beam"]');
+  await click('[data-cell="106"]');
+  const other = await screenPoint(16,-64);
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...other});
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,...drop});
+  await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...drop});
+  assert.equal(await evaluate("document.querySelector('#maker-status').textContent.includes('空きマスが足りません')"),true);
+  assert.equal(await evaluate("document.querySelector('#beam-holes').valueAsNumber"),6);
+  assert.equal(await evaluate("document.querySelector('[data-cell=\"106\"]').getAttribute('aria-pressed')"),'true');
+  await click('#maker-undo');
   await click('#maker-export');
   await poll(()=>evaluate(`window.__lastFilename==='Tileform_Technic_Assembly_v${version}.stl' && Boolean(window.__lastExport)`),'integrated beam export');
   const exportedMesh = () => evaluate(`(async()=>{
