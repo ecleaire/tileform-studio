@@ -1,14 +1,34 @@
 import {binarySTL, indexedMesh, parseSTL, PITCH} from '../core.js?v=1.9.14';
-import {partWidth, modelFile} from './technic-assets.js?v=2';
+import {partWidth, modelFile, holeAxis} from './technic-assets.js?v=3';
 
 export const workspaceSize = 175;
 export const boardSize = Math.floor(workspaceSize / PITCH);
 export const filletFile = 'MetaFillet.stl';
 export const cellKey = (x, y) => y * boardSize + x;
+export const voxelKey = (x,y,z=0) => cellKey(x,y)+z*boardSize**2;
+export function splitLayers(cells) {
+  const layers=new Map();
+  for (const p of cells.values()) {
+    const z=p.z ?? 0;
+    if (!layers.has(z)) layers.set(z,new Map());
+    layers.get(z).set(cellKey(p.x,p.y),p);
+  }
+  return layers;
+}
+export const partHeight=p=>p.bore==='horizontal'?partWidth:p.thickness ?? partWidth;
+export function levelHeights(assembly) {
+  const heights=[], offsets=[0];
+  for (const p of assembly.values()) heights[p.z??0]=Math.max(heights[p.z??0]??0,partHeight(p));
+  for (let z=1;z<boardSize;z++) offsets.push(offsets[z-1]+(heights[z-1]??partWidth)+layerClearance);
+  return offsets;
+}
 const half = partWidth / 2;
 // Keep the pin hole and its 3.05 mm counterbore unchanged when closing a seam.
 const seamStart = 3.2;
 const overlap = 0.02;
+const layerClearance = PITCH - partWidth;
+const layerJoin = layerClearance / 2 + overlap;
+const layerBlend = 0.18;
 const quadrants = [[-1,-1],[1,-1],[1,1],[-1,1]];
 const roundedCorners = {square:0, 'one-rounded':1, 'two-rounded':2};
 
@@ -42,7 +62,7 @@ function closeSeam(value, negative, positive) {
   return value + Math.sign(value) * blend * (PITCH / 2 - half + overlap);
 }
 
-export function pieceMesh(piece, cells, sources) {
+export function pieceMesh(piece, cells, sources, assembly, offsets) {
   const {x,y,turn,thickness=partWidth} = piece;
   const horizontal = piece.bore==='horizontal';
   const left = x > 0 && cells.has(cellKey(x-1, y));
@@ -51,16 +71,35 @@ export function pieceMesh(piece, cells, sources) {
   const bottom = cells.has(cellKey(x, y+1));
   const {positions, size} = sources.get(modelFile(piece));
   const result = new Float32Array(positions.length);
+  const level=piece.z ?? 0;
+  const below=assembly?.get(voxelKey(x,y,level-1)), above=assembly?.get(voxelKey(x,y,level+1));
+  const height=partHeight(piece), base=offsets?.[level] ?? level*PITCH;
+  const joinsBelow=below && base-offsets[level-1]-partHeight(below)<=layerClearance+.001;
+  const joinsAbove=above && offsets[level+1]-base-height<=layerClearance+.001;
   for (let i = 0; i < positions.length; i += 3) {
     const px = positions[i] + 4 - size[0]/2, py = positions[i+1] + 4 - size[1]/2;
     let dx, dy, z;
-    if (horizontal) {
+    if (piece.pose) {
+      const up=positions[i+2]-size[2]/2;
+      const local=horizontal ? [px,up,-py] : [px,py,up];
+      const world=[0,0,0];
+      for (let k=0;k<3;k++) world[Math.abs(piece.pose[k])-1]=Math.sign(piece.pose[k])*local[k];
+      [dx,dy]=world;
+      z=world[2]+partWidth/2;
+    } else if (horizontal) {
       // The supplied side model is bored along Y. Turn beam ends within the XZ
       // profile so their rounded ends face out and all holes stay parallel.
       const direction = piece.beam ? piece.direction : turn;
-      const profileTurn = piece.beam ? (turn-direction+4)%4 : 0;
+      const longitudinal = piece.beam && (holeAxis(piece)==='x')===(direction%2===0);
+      const profileTurn = piece.beam && !longitudinal ? (turn-direction+4)%4 : 0;
       const [along,up] = rotate(px,positions[i+2]-size[2]/2,profileTurn);
-      [dx,dy] = rotate(along,py*thickness/partWidth,direction);
+      let depth=py*thickness/partWidth;
+      if (longitudinal) {
+        // The positive local Y face points toward the next beam cell after rotation.
+        const neighbor = cells.get(cellKey(x+(py>0?1:-1)*[1,0,-1,0][direction],y+(py>0?1:-1)*[0,1,0,-1][direction]));
+        if (neighbor?.beam===piece.beam) depth=py;
+      }
+      [dx,dy] = rotate(along,depth,direction+(longitudinal?1:0));
       z = up + size[2]/2;
     } else {
       [dx,dy] = rotate(px,py,turn);
@@ -68,24 +107,26 @@ export function pieceMesh(piece, cells, sources) {
     }
     result[i] = x * PITCH + closeSeam(dx, left, right);
     result[i+1] = -y * PITCH + closeSeam(dy, bottom, top);
-    result[i+2] = z;
+    if (joinsBelow && z<layerBlend) z-=layerJoin*(1-z/layerBlend);
+    if (joinsAbove && z>height-layerBlend) z+=layerJoin*(1-(height-z)/layerBlend);
+    result[i+2] = base+z;
   }
   return result;
 }
 
-export function filletMesh({x, y, turn, thickness}, {positions, size}) {
+export function filletMesh({x, y, turn, thickness,base=0}, {positions, size}) {
   const result = new Float32Array(positions.length);
   const inset = PITCH / 2 - half + 2 * overlap;
   for (let i = 0; i < positions.length; i += 3) {
     const [dx, dy] = rotate(positions[i] + 4 - inset, positions[i+1] + 4 - inset, turn);
     result[i] = (x - .5) * PITCH + dx;
     result[i+1] = -(y - .5) * PITCH + dy;
-    result[i+2] = positions[i+2] < 1e-6 ? 0 : positions[i+2] * thickness / size[2];
+    result[i+2] = base+(positions[i+2] < 1e-6 ? 0 : positions[i+2] * thickness / size[2]);
   }
   return result;
 }
 
-export async function buildAssembly(cells, buffers) {
+export async function buildAssembly(cells, buffers, checkSupport=false) {
   const {engine} = await import('../solid.js?v=1.9.14');
   const {Manifold, Mesh} = await engine();
   const sources = new Map([...buffers].map(([filename, buffer]) => [filename, parseSTL(buffer)]));
@@ -98,14 +139,21 @@ export async function buildAssembly(cells, buffers) {
     if (!(part.volume() > 0)) throw Error('Invalid Technic part');
   };
   try {
-    for (const part of cells.values()) add(pieceMesh(part, cells, sources));
-    for (const corner of insideCorners(cells)) add(filletMesh(corner, sources.get(filletFile)));
+    const offsets=levelHeights(cells);
+    for (const [z,layer] of splitLayers(cells)) {
+      for (const part of layer.values()) add(pieceMesh(part,layer,sources,cells,offsets));
+      for (const corner of insideCorners(layer)) add(filletMesh({...corner,base:offsets[z]},sources.get(filletFile)));
+    }
     const union = Manifold.union(parts);
     try {
       const solids = union.decompose();
       const componentCount = solids.length;
       let components;
       try {
+        if (checkSupport) return solids.every(solid=>{
+          const box=solid.boundingBox();
+          return box.min[2]<.001 && box.max[2]<=workspaceSize+.001;
+        });
         if (componentCount > 1) components = solids.map(solid => {
           const mesh = solid.getMesh();
           return {vertices:mesh.vertProperties.slice(), triangles:mesh.triVerts.slice()};

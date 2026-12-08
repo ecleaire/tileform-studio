@@ -179,7 +179,7 @@ button:disabled { opacity: .5; cursor: default; }
   gap: 12px;
   background: var(--ink);
   color: white;
-  padding: 18px max(5vw, calc((100vw - 1080px)/2));
+  padding: 0 4px;
 }
 .technic-header h1, .technic-header nav, .tool-nav {
   display: flex;
@@ -207,9 +207,9 @@ button:disabled { opacity: .5; cursor: default; }
 }
 .tool-nav a { padding: 11px 6px; color: var(--ink); font-weight: 650; text-decoration: none; }
 .tool-nav a:hover, .tool-nav a:focus-visible { box-shadow: inset 0 -3px #475a8e; }
-.technic-workspace { width: min(90%, 1080px); margin: 28px auto 60px; }
+.technic-workspace { width: 100%; margin: 0; }
 .technic-workspace section {
-  margin-bottom: 26px;
+  margin: 0;
   padding: clamp(16px, 3vw, 32px);
   background: white;
   border: 1px solid var(--line);
@@ -271,9 +271,9 @@ button:disabled { opacity: .5; cursor: default; }
 .maker-actions button { padding: 7px 4px; background: white; border-color: #b6bfd0; color: var(--ink); }
 .maker-actions button[aria-pressed="true"] { background: var(--accent); }
 @media (max-width: 700px) {
-  .technic-header { padding: 14px 5%; }
+  .technic-header { gap: 0 8px; }
   .technic-header h1 { gap: 8px; }
-  .technic-workspace { width: 94%; margin-top: 14px; }
+
   #beam-form, .assembly-editor { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .beam-stage { min-height: 155px; }
   .maker-actions { grid-template-columns: repeat(4, minmax(0,1fr)); }
@@ -286,9 +286,9 @@ button:disabled { opacity: .5; cursor: default; }
 
 .assembly-view figcaption small { display: inline-block; font-weight: 400; color: #505c70; }
 
-#technic-assembly { padding: 0; overflow: hidden; }
+#technic-assembly { padding: 0; border: 0; border-radius: 0; overflow: hidden; }
 .workspace-heading, .workspace-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
-.workspace-heading { justify-content: space-between; padding: 14px 16px; }
+.workspace-heading { justify-content: space-between; gap: 0 4px; padding: 0 4px; }
 .workspace-actions button, #maker-clear {
   min-height: 40px;
   padding: 6px 12px;
@@ -300,22 +300,22 @@ button:disabled { opacity: .5; cursor: default; }
 .workspace-actions .history-button { width: 44px; height: 44px; padding: 0; font-size: 22px; line-height: 1; }
 .workspace-actions #maker-export { width: auto; margin: 0; background: var(--ink); color: white; }
 #maker-clear { color: #973b3b; }
-.part-tools { min-width: 0; margin: 12px 0; border: 0; padding: 0; }
+.part-tools { min-width: 0; margin: 2px 0; border: 0; padding: 0; }
 .part-tools legend { padding: 0; font-weight: 700; }
-.part-tools .maker-actions { margin: 5px 0; }
+.part-tools .maker-actions { margin: 0; gap: 2px; }
 .maker-inspector > details { border-top: 1px solid var(--line); }
-.maker-inspector > details > summary { padding: 10px 0; font-weight: 650; cursor: pointer; }
-#technic-assembly .assembly-editor { grid-template-columns: minmax(0, 1fr) minmax(240px, 30%); gap: 0; }
+.maker-inspector > details > summary { padding: 4px 0; font-weight: 650; cursor: pointer; }
+#technic-assembly .assembly-editor { grid-template-columns: minmax(0, 1fr) clamp(240px, 26vw, 360px); gap: 0; }
 .assembly-editor > p { padding: 0 22px 12px; }
 .assembly-view { position: relative; margin: 0; background: #edf2f7; }
-.assembly-view figcaption { padding: 10px 16px; border-top: 1px solid var(--line); }
+.assembly-view figcaption { padding: 0 4px; }
 #maker-view { height: clamp(330px, 45vw, 560px); border: 0; border-radius: 0; }
-.camera-tools { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 16px; }
+.camera-tools { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 4px; }
 .camera-tools button, .plan-view summary { color: var(--ink); font: inherit; cursor: pointer; }
 .camera-tools button { border: 1px solid var(--line); border-radius: 5px; background: white; padding: 5px 10px; }
-.maker-inspector { padding: 15px; border: 1px solid var(--line); border-width: 1px 0 0 1px; }
-.shape-palette { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding: 0; border: 0; margin: 0 0 12px; gap: 4px; }
-.shape-palette legend { margin-bottom: 7px; font-weight: 700; }
+.maker-inspector { padding: 0 4px; border: 1px solid var(--line); border-width: 0 0 0 1px; }
+.shape-palette { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding: 0; border: 0; margin: 0; gap: 2px; }
+.shape-palette legend { margin-bottom: 0; font-weight: 700; }
 .shape-palette button { background: white; color: var(--ink); position: relative; display: grid; justify-items: center; gap: 4px; padding: 7px 2px; border: 2px solid #d8dfeb; border-radius: 7px; font-size: 12px; cursor: pointer; text-align: center; }
 .shape-palette button[aria-pressed="true"] { border-color: #465587; background: #f1f2fa; }
 .shape-palette button:focus-visible { outline: 2px solid #15214a; outline-offset: 2px; }
@@ -388,3 +388,27 @@ button:disabled { opacity: .5; cursor: default; }
 .camera-tools button[aria-pressed="true"] { background: var(--accent); }
 
 .maker-cell .maker-piece[data-bore="horizontal"] { background: var(--piece); border-radius: 2px; }
+
+#maker-bore label, #maker-selected-bore label { display: flex; align-items: center; gap: 4px; }
+#maker-bore select, #maker-selected-bore select { flex: 1; width: auto; min-width: 0; margin: 2px 0; }
+@media (min-width: 701px) {
+  .technic-site { display: flex; flex-direction: column; height: 100dvh; min-height: 430px; }
+  .technic-workspace, #technic-assembly { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+  #technic-assembly .assembly-editor { flex: 1; min-height: 0; align-items: stretch; grid-template-rows: minmax(0,1fr); }
+  .assembly-view { display: flex; flex-direction: column; min-height: 0; }
+  .view-stage { flex: 1; min-height: 0; }
+  #maker-view { position: absolute; inset: 0; height: auto; }
+  .maker-inspector { overflow-y: auto; }
+}
+@media (min-width: 360px) and (max-width: 700px) {
+  .shape-palette { grid-template-columns: repeat(4,minmax(0,1fr)); }
+}
+
+.workplane-bar { display:flex; flex-wrap:wrap; align-items:center; gap:2px; background:#edf2f7; }
+.workplane-bar label, .workplane-bar button, .workplane-bar select { font:inherit; font-size:14px; }
+.workplane-bar button,.workplane-bar select { border:1px solid var(--line); border-radius:4px; background:#fff; padding:4px 8px; min-height:36px; }
+.workplane-bar label { padding-left:4px; }
+.workplane-bar button[aria-pressed=true] { background:var(--accent); }
+.rotation-tools { position:absolute; inset:0; pointer-events:none; }
+.rotation-tools canvas { position:absolute; inset:0; width:100%; height:100%; }
+.rotation-tools button { position:absolute; transform:translate(-50%,-50%); pointer-events:auto; touch-action:none; user-select:none; border:1px solid #576d80; border-radius:16px; min-height:32px; color:#18324a; background:#fff; font:600 14px system-ui; }

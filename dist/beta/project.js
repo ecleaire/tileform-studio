@@ -1,5 +1,5 @@
-import {boardSize,cellKey} from './assembly-solid.js?v=6';
-import {presets,boreDiameter} from './technic-assets.js?v=2';
+import {boardSize,voxelKey} from './assembly-solid.js?v=7';
+import {presets,boreDiameter} from './technic-assets.js?v=3';
 
 export const directions = [[1,0],[0,1],[-1,0],[0,-1]];
 export function serializeProject(cells) {
@@ -9,17 +9,31 @@ export function serializeProject(cells) {
 export function parseProject(text) {
   const doc = JSON.parse(text);
   const invalid = () => { throw Error('Invalid Technic Studio project'); };
-  if (doc?.format!=='technic-studio' || doc.version!==1 || !Array.isArray(doc.pieces) || doc.pieces.length>boardSize**2) invalid();
+  if (doc?.format!=='technic-studio' || doc.version!==1 || !Array.isArray(doc.pieces) || doc.pieces.length>boardSize**3) invalid();
   const cells = new Map(), beams = new Map();
   const quarter = n => Number.isInteger(n) && n>=0 && n<4;
   for (const p of doc.pieces) {
     if (!p || ![p.x,p.y].every(v=>Number.isInteger(v)&&v>=0&&v<boardSize) || !presets.has(p.shape) || !quarter(p.turn)) invalid();
-    const key = cellKey(p.x,p.y);
+    if (p.z!==undefined && (!Number.isInteger(p.z)||p.z<0||p.z>=boardSize)) invalid();
+    const key = voxelKey(p.x,p.y,p.z);
     if (cells.has(key)) invalid();
     const piece = {x:p.x,y:p.y,shape:p.shape,turn:p.turn};
+    if (p.z) piece.z=p.z;
     if (p.bore!==undefined) {
       if (!['vertical','horizontal'].includes(p.bore)) invalid();
       piece.bore=p.bore;
+    }
+    if (p.pose!==undefined) {
+      const a=p.pose;
+      if (p.beam || !Array.isArray(a) || a.length!==3 || !a.every(n=>Number.isInteger(n)&&Math.abs(n)>=1&&Math.abs(n)<=3) ||
+          new Set(a.map(Math.abs)).size!==3 || (Math.abs(a[2])===3)!==(p.bore!=='horizontal')) invalid();
+      const cyclic=Math.abs(a[1])===Math.abs(a[0])%3+1;
+      if ((cyclic?1:-1)*Math.sign(a[0]*a[1]*a[2])!==1) invalid();
+      piece.pose=[...a];
+    }
+    if (p.axis!==undefined) {
+      if (!p.beam || p.bore!=='horizontal' || !['x','y'].includes(p.axis)) invalid();
+      piece.axis=p.axis;
     }
     if (p.beam!==undefined) {
       if (typeof p.beam!=='string' || !p.beam.length || p.beam.length>128 || !quarter(p.direction) ||
@@ -34,8 +48,8 @@ export function parseProject(text) {
   for (const group of beams.values()) {
     group.sort((a,b)=>a.offset-b.offset);
     const first=group[0], [dx,dy]=directions[first.direction];
-    if (group.length<2 || group.some((p,i)=>p.offset!==i || p.x!==first.x+i*dx || p.y!==first.y+i*dy ||
-      p.direction!==first.direction || p.diameter!==first.diameter || p.thickness!==first.thickness ||
+    if (group.length<2 || group.some((p,i)=>p.z!==first.z || p.offset!==i || p.x!==first.x+i*dx || p.y!==first.y+i*dy ||
+      p.direction!==first.direction || p.axis!==first.axis || p.diameter!==first.diameter || p.thickness!==first.thickness ||
       p.shape!==(i===0 || i===group.length-1?'two-rounded':'square'))) invalid();
   }
   return cells;

@@ -59,7 +59,7 @@ try{
     },'published beta for '+version,180000);
     const {modelFile,presets}=await import('../dist/beta/technic-assets.js');
     const technicModels=[...presets].flatMap(shape=>['vertical','horizontal'].map(bore=>'beta/assets/'+modelFile({shape,bore})));
-    for(const file of [...technicModels,'index.html','beta/assembly-view.js','beta/technic.css','beta/technic-assets.js','beta/assembly.js','beta/project.js','beta/assembly-solid.js','beta/assets/MetaFillet.stl','typography.css','guide.html','en.html','guide.css','sitemap.xml','changelog.html','changelog.css','history-dialog.js','history-dialog.css','formats.js','app.js','core.js','settings.js','split.js','split-panel.js','split-preview.js','language.js','export-worker.js','solid.js','style.css','assets/corner.stl','assets/edge.stl','assets/center.stl','assets/v2/corner.stl','assets/v2/edge.stl','assets/v2/center.stl','assets/v3/corner.stl','assets/v3/edge.stl','assets/v3/center.stl','vendor/manifold.wasm']){
+    for(const file of [...technicModels,'index.html','beta/assembly-view.js','beta/rotation-handles.js','beta/technic.css','beta/technic-assets.js','beta/assembly.js','beta/project.js','beta/assembly-solid.js','beta/assets/MetaFillet.stl','typography.css','guide.html','en.html','guide.css','sitemap.xml','changelog.html','changelog.css','history-dialog.js','history-dialog.css','formats.js','app.js','core.js','settings.js','split.js','split-panel.js','split-preview.js','language.js','export-worker.js','solid.js','style.css','assets/corner.stl','assets/edge.stl','assets/center.stl','assets/v2/corner.stl','assets/v2/edge.stl','assets/v2/center.stl','assets/v3/corner.stl','assets/v3/edge.stl','assets/v3/center.stl','vendor/manifold.wasm']){
       const response=await fetch(origin+'/'+file+'?v='+version,{signal:AbortSignal.timeout(15000),cache:'no-store'});
       assert.equal(response.status,200,'published '+file);
       const digest=buffer=>createHash('sha256').update(buffer).digest('hex');
@@ -392,7 +392,7 @@ try{
     const rect=line.getBoundingClientRect();
     return {x:rect.x+rect.width/2,y:rect.y+rect.height/2};
   })()`);
-  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...cut});
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',buttons:1,clickCount:1,...cut});
   await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...cut});
   assert.deepEqual(await previewLayers(),['confirmed','selected','draft']);
   const draftExtent = await evaluate(`(()=>{
@@ -550,6 +550,7 @@ try{
   assert.equal(await evaluate("!document.querySelector('.plan-view').open && !document.querySelector('.layout-options').open"),true);
   for(const width of [320,1280]){
     await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width<700});
+    assert.equal(await evaluate("document.querySelector('#technic-assembly').getBoundingClientRect().left===0 && document.querySelector('#technic-assembly').getBoundingClientRect().right===document.documentElement.clientWidth && getComputedStyle(document.querySelector('.assembly-view figcaption')).borderTopWidth==='0px'"),true);
     assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth && ['#maker-view','#maker-export','#maker-undo'].every(s=>document.querySelector(s).checkVisibility())"),true);
   }
   await click('.plan-view summary');
@@ -587,8 +588,8 @@ try{
     const x=box.left+box.width/2, y=box.top+box.height/2;
     return document.elementFromPoint(x,y)?.closest('.cube-space') && {x,y};
   })()`),'visible navigation cube');
-  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...cubePoint});
-  await send('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,x:cubePoint.x+18,y:cubePoint.y+8});
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',buttons:1,clickCount:1,...cubePoint});
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',button:'left',buttons:1,x:cubePoint.x+18,y:cubePoint.y+8});
   await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,x:cubePoint.x+18,y:cubePoint.y+8});
   await poll(async()=>JSON.stringify((await cameraState()).position)!==JSON.stringify(homeCamera.position),'camera responds to cube drag');
   await click('#maker-front');
@@ -611,8 +612,8 @@ try{
   await click('#maker-top');
   const screenPoint = (x,y,z=0) => evaluate(`(async()=>{
     const canvas=document.querySelector('#maker-view canvas');
-    canvas.scrollIntoView({block:'center'});
-    await new Promise(requestAnimationFrame);
+    canvas.scrollIntoView({block:'center',behavior:'instant'});
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     const camera=window.__tileformScenes.find(s=>s.getObjectByName('technic-assembly')).children.find(obj=>obj.isCamera);
     const point=camera.position.clone().set(${x},${y},${z}).project(camera);
     const box=canvas.getBoundingClientRect();
@@ -620,9 +621,9 @@ try{
   })()`);
   // Orbit out and back to the starting pixel while a beam is armed.
   const orbitStart = await screenPoint(80,-80);
-  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...orbitStart});
-  await send('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,x:orbitStart.x+24,y:orbitStart.y+12});
-  await send('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,...orbitStart});
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',buttons:1,clickCount:1,...orbitStart});
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',button:'left',buttons:1,x:orbitStart.x+24,y:orbitStart.y+12});
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',button:'left',buttons:1,...orbitStart});
   await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...orbitStart});
   assert.equal(await evaluate("document.querySelectorAll('.maker-cell .maker-piece:not([hidden])').length"),0,'rotating the view must not place a beam');
   const finger = {...orbitStart,id:1}, secondFinger = {...orbitStart,x:orbitStart.x+36,id:2};
@@ -674,23 +675,34 @@ try{
   await click('#maker-undo');
   await click('#maker-measure');
   await click('#maker-front');
-  const sideGrab = await screenPoint(16,-24,3), sideDrop = await screenPoint(24,-24,3);
-  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...sideGrab});
-  await send('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,...sideDrop});
+  const sideDrag = await evaluate(`(async()=>{
+    const canvas=document.querySelector('#maker-view canvas');
+    canvas.scrollIntoView({block:'center',behavior:'instant'});
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const camera=window.__tileformScenes.find(s=>s.getObjectByName('technic-assembly')).children.find(o=>o.isCamera);
+    const box=canvas.getBoundingClientRect();
+    return [16,24].map(x=>{
+      const pos=camera.position.clone().set(x,-24,3).project(camera);
+      return {x:box.left+(pos.x+1)*box.width/2,y:box.top+(1-pos.y)*box.height/2};
+    });
+  })()`);
+  const [sideGrab,sideDrop]=sideDrag;
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',buttons:1,clickCount:1,...sideGrab});
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',button:'left',buttons:1,...sideDrop});
   await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...sideDrop});
   assert.equal(await evaluate("document.querySelector('[data-cell=\"64\"] .maker-piece').hidden"),true,'side view drag moves the beam horizontally');
   await click('#maker-undo');
   await click('#maker-top');
   // Grab the second hole and move the entire beam two rows.
   const grab = await screenPoint(16,-24), drop = await screenPoint(16,-40);
-  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...grab});
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',buttons:1,clickCount:1,...grab});
   const frameState = () => evaluate(`(()=>{
     const frame=window.__tileformScenes.find(scene=>scene.getObjectByName('technic-assembly')).getObjectByName('selected-technic-part');
     const box=frame.children[0].box;
     return {visible:frame.visible,width:box.max.x-box.min.x,dy:frame.position.y};
   })()`);
   assert.ok((await frameState()).visible && (await frameState()).width>47);
-  await send('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,...drop});
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',button:'left',buttons:1,...drop});
   assert.equal((await frameState()).dy,-16);
   await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...drop});
   assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.maker-cell')).filter(el=>!el.firstElementChild.hidden).map(el=>Number(el.dataset.cell))"),[106,107,108,109,110,111]);
@@ -700,10 +712,10 @@ try{
   await click('[data-cell="169"]');
   await click('[name="maker-shape"][value="beam"]');
   await click('[data-cell="106"]');
-  const other = await screenPoint(16,-64);
-  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...other});
-  await send('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,...drop});
-  await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...drop});
+  const other = await screenPoint(16,-64), occupiedDrop=await screenPoint(16,-40);
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',buttons:1,clickCount:1,...other});
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',button:'left',buttons:1,...occupiedDrop});
+  await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...occupiedDrop});
   assert.equal(await evaluate("document.querySelector('#maker-status').textContent.includes('空きマスが足りません')"),true);
   assert.equal(await evaluate("document.querySelector('#beam-holes').valueAsNumber"),6);
   assert.equal(await evaluate("document.querySelector('[data-cell=\"106\"]').getAttribute('aria-pressed')"),'true');
@@ -747,7 +759,7 @@ try{
   assert.deepEqual(await exportedMesh(),{dimensions:[47.8,7.8,6],closed:true,euler:2-2*6});
   const actualBore = (side, exported) => evaluate(`(async()=>{
     let radius=Infinity;
-    const check=(x,y,z)=>{radius=Math.min(radius,Math.hypot(x-16,${side?'z-3.9':'y+40'}));};
+    const check=(x,y,z)=>{radius=Math.min(radius,Math.hypot(${side==='x'?'y+40':'x-16'},${side?'z-3.9':'y+40'}));};
     if (${exported}) {
       const data=new DataView(await window.__lastExport.arrayBuffer());
       for(let t=0;t<data.getUint32(80,true);t++) for(let v=0;v<3;v++) {
@@ -766,13 +778,21 @@ try{
   assert.equal(await actualBore(false,true),5);
   assert.equal(await actualBore(false,false),5);
   await click('[data-cell="106"]');
-  await setField('maker-bore-axis','horizontal','change');
+  await setField('maker-selected-axis','y','change');
   await poll(async()=>await actualBore(true,false)===4.9,'horizontal 4.9 mm bore in live preview');
   await evaluate('window.__lastExport=null');
   await click('#maker-export');
   await poll(()=>evaluate('Boolean(window.__lastExport)'),'side-facing beam export');
   assert.equal(await actualBore(true,true),4.9);
   assert.deepEqual(await exportedMesh(),{dimensions:[47.8,6,7.8],closed:true,euler:2-2*6});
+  await setField('maker-selected-axis','x','change');
+  await poll(async()=>await actualBore('x',false)===4.9,'X-axis bore in live preview');
+  await evaluate('window.__lastExport=null');
+  await click('#maker-export');
+  await poll(()=>evaluate('Boolean(window.__lastExport)'),'longitudinal beam exports as one solid');
+  assert.equal(await actualBore('x',true),4.9);
+  assert.equal((await exportedMesh()).closed,true);
+  await click('#maker-undo');
   await click('#maker-undo');
   await poll(async()=>await actualBore(false,false)===5,'undo restores 5 mm upright bores');
   await click('#maker-l');
@@ -870,7 +890,7 @@ try{
   const chooseCell=(x,y)=>click('[data-cell="'+(21*y+x)+'"]');
   const savedParts=()=>evaluate("JSON.parse(localStorage.getItem('tileform.beta.assembly.v1')).pieces");
   await click('[name="maker-shape"][value="beam"]');
-  await setField('maker-bore-axis','horizontal','change');
+  await setField('maker-bore-axis','y','change');
   await click('#maker-endpoints');
   await click('#maker-top');
   const beamStart=await screenPoint(5*8,-5*8), beamEnd=await screenPoint(8*8,-6*8);
@@ -888,8 +908,8 @@ try{
   await click('#maker-range');
   await click('#maker-top');
   const corner1=await screenPoint(5*8,-5*8), corner2=await screenPoint(6*8,-6*8);
-  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...corner1});
-  await send('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,...corner2});
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',buttons:1,clickCount:1,...corner1});
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',button:'left',buttons:1,...corner2});
   await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...corner2});
   assert.equal(await evaluate("document.querySelectorAll('.maker-cell[aria-pressed=true]').length"),5);
   await click('#maker-rotate');
@@ -939,8 +959,12 @@ try{
   await click('#maker-undo');
   assert.equal((await savedParts()).length,0);
   await click('[name="maker-shape"][value="one-rounded"]');
-  await setField('maker-bore-axis','horizontal','change');
+  await setField('maker-bore-axis','y','change');
   await chooseCell(2,2);
+  await setField('maker-selected-axis','vertical','change');
+  assert.equal((await savedParts())[0].bore,'vertical');
+  assert.equal(await evaluate("document.querySelector('#maker-bore-axis').value"),'y');
+  await setField('maker-selected-axis','y','change');
   await click('#maker-mirror');
   await chooseCell(6,2);
   await chooseCell(2,2);
@@ -958,6 +982,60 @@ try{
     return Number((radius*2).toFixed(2));
   })()`);
   assert.equal(mirroredDiameter,4.9,'exported mirror has a 4.9 mm bore along Y');
+  await click('#maker-clear');
+  await click('[name="maker-shape"][value="square"]');
+  await setField('maker-bore-axis','vertical','change');
+  await chooseCell(4,4);
+  await poll(()=>evaluate("document.querySelector('.rotation-tools button').checkVisibility()"),'quarter-turn handles');
+  await poll(()=>evaluate("window.__tileformScenes.find(s=>s.getObjectByName('technic-assembly')).getObjectByName('technic-assembly').children.some(m=>m.userData.cell===88)"),'selected square ready to rotate');
+  const pivot=await screenPoint(32,-32,3.9);
+  const rollPoint=await evaluate(`(()=>{
+    const r=document.querySelector('.rotation-tools [data-axis="x"]').getBoundingClientRect();
+    return {x:r.left+r.width/2,y:r.top+r.height/2};
+  })()`);
+  const quarterTurn={x:pivot.x-(rollPoint.y-pivot.y),y:pivot.y+(rollPoint.x-pivot.x)};
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',buttons:1,clickCount:1,...rollPoint});
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',button:'left',buttons:1,...quarterTurn});
+  assert.equal(await evaluate("document.querySelector('.rotation-tools canvas').checkVisibility()"),true);
+  await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...quarterTurn});
+  assert.equal((await savedParts())[0].bore,'horizontal');
+  await click('.rotation-tools [data-axis="y"]');
+  assert.deepEqual((await savedParts())[0].pose,[-3,1,-2]);
+  await click('#maker-range');
+  await chooseCell(4,4);
+  await chooseCell(4,4);
+  const shortcut=key=>evaluate(`document.body.dispatchEvent(new KeyboardEvent('keydown',{key:${JSON.stringify(key)},ctrlKey:true,bubbles:true,cancelable:true}))`);
+  await shortcut('c');
+  await setField('maker-level','1','change');
+  await shortcut('v');
+  await chooseCell(8,8);
+  await poll(()=>evaluate("document.querySelector('#maker-status').textContent.includes('接続できる位置')"),'unsupported upper paste rejected');
+  assert.equal((await savedParts()).length,1);
+  await chooseCell(4,4);
+  await poll(async()=>(await savedParts()).length===2,'supported upper paste committed');
+  const stacked=await savedParts();
+  assert.deepEqual(stacked.map(p=>[p.x,p.y,p.z??0]),[[4,4,0],[4,4,1]]);
+  assert.deepEqual(stacked[1].pose,stacked[0].pose);
+  await evaluate('window.__lastExport=null');
+  await click('#maker-export');
+  await poll(()=>evaluate('Boolean(window.__lastExport)'),'supported stack exported without disconnected warning');
+  const stackMesh=await exportedMesh();
+  assert.deepEqual(stackMesh.dimensions,[7.8,7.8,15.8]);
+  assert.equal(stackMesh.closed,true);
+  await setField('maker-level','0','change');
+  await chooseCell(4,4);
+  await click('#maker-delete');
+  await poll(()=>evaluate("document.querySelector('#maker-status').textContent.includes('接続できる位置')"),'removing sole support rejected');
+  assert.equal((await savedParts()).length,2);
+  await shortcut('d');
+  await chooseCell(6,4);
+  await poll(async()=>(await savedParts()).length===3,'Ctrl+D duplicate');
+  await click('#maker-save-project');
+  const stackedProject=await evaluate('window.__projectFile.text()');
+  await click('#maker-clear');
+  await importFile(stackedProject);
+  await poll(async()=>(await savedParts()).length===3,'layered project reopened');
+  assert.deepEqual(await savedParts(),JSON.parse(stackedProject).pieces);
   await click('#normal-link');
   await poll(()=>evaluate("Boolean(document.querySelector('#beta-link')) && !document.querySelector('#export')?.disabled"),'standard app from beta');
   await poll(async()=>(await counts()).length>0,'standard split list restored after navigation');

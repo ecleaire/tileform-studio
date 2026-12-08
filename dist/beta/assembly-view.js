@@ -1,10 +1,11 @@
+import {rotationHandles} from './rotation-handles.js?v=1';
 import * as THREE from 'three';
 import {OrbitControls} from '../vendor/OrbitControls.js';
 import {parseSTL, PITCH} from '../core.js?v=1.9.14';
-import {workspaceSize, boardSize, cellKey, insideCorners, pieceMesh, filletMesh, filletFile} from './assembly-solid.js?v=6';
-import {loadTechnicSTL, modelFile} from './technic-assets.js?v=2';
+import {workspaceSize, boardSize, cellKey, levelHeights, splitLayers, insideCorners, pieceMesh, filletMesh, filletFile} from './assembly-solid.js?v=7';
+import {loadTechnicSTL, modelFile} from './technic-assets.js?v=3';
 
-export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,pointTool,firstPoint) {
+export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,pointTool,firstPoint,rotateSelection) {
   const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   host.append(renderer.domElement);
@@ -34,8 +35,10 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
   const cubeBasis = new THREE.Matrix4().makeBasis(new THREE.Vector3(1,0,0),new THREE.Vector3(0,0,-1),new THREE.Vector3(0,-1,0));
   const cssAxes = new THREE.Matrix4().makeScale(1,-1,1);
   const cubeRotation = new THREE.Matrix4();
+  let positionHandles=()=>{};
   const draw = () => {
     renderer.render(scene,camera);
+    positionHandles();
     cubeRotation.extractRotation(camera.matrixWorldInverse).multiply(cubeBasis).premultiply(cssAxes);
     cube.style.transform = 'matrix3d('+cubeRotation.elements.join(',')+')';
   };
@@ -46,11 +49,6 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
   grid.rotation.x = Math.PI/2;
   grid.position.set(center,-center,-.1);
   scene.add(grid,camera);
-  const frameGeometry = new THREE.BoxGeometry(workspaceSize,workspaceSize,workspaceSize);
-  const frame = new THREE.LineSegments(new THREE.EdgesGeometry(frameGeometry),new THREE.LineBasicMaterial({color:0x7d91ac,transparent:true,opacity:.35}));
-  frameGeometry.dispose();
-  frame.position.set(center,-center,workspaceSize/2);
-  scene.add(frame);
   let radius = span * .68;
   const nav = name => document.querySelector('#maker-'+name);
   const homeDirection = new THREE.Vector3(34,-75,100).normalize();
@@ -66,9 +64,9 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
     controls.update();
     resize();
   }
-  const home = () => frameView(new THREE.Vector3(center,-center,0),homeDirection,span*.68);
+  const home = () => frameView(new THREE.Vector3(center,-center,grid.position.z+.1),homeDirection,span*.68);
   nav('iso').onclick = home;
-  nav('volume').onclick = () => frameView(frame.position,homeDirection,workspaceSize*.95);
+  nav('volume').onclick = () => frameView(new THREE.Vector3(center,-center,workspaceSize/2),homeDirection,workspaceSize*.95);
   const axes = {front:[0,-1,0],back:[0,1,0],right:[1,0,0],left:[-1,0,0],top:[0,-.000001,1],bottom:[0,-.000001,-1]};
   for (const [name,axis] of Object.entries(axes)) nav(name).onclick = () => {
     const distance = camera.position.distanceTo(controls.target);
@@ -165,9 +163,10 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
     if (event.button!==0) return;
     press = {id:event.pointerId,x:event.clientX,y:event.clientY,moved:false,multitouch:false};
     const point = pointerPoint(event);
-    const hit = ray.intersectObjects(model.children,false).find(hit=>hit.object.userData.cell!==undefined);
+    const hit = ray.intersectObjects(model.children,false).find(hit=>hit.object.userData.cell!==undefined && hit.object.userData.level===activeLevel);
     const source = hit?.object.userData.cell ?? cellAt(point);
     if (pointTool()) {
+      event.preventDefault();
       press.pick = true;
       press.origin = pointTool()==='distance' ? source : cellAt(point);
       canvas.setPointerCapture(event.pointerId);
@@ -180,6 +179,7 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
     if (press.touchPlace && point) previewPoint(point);
     else clearGhost();
     if (!part) return;
+    event.preventDefault();
     let surface = plane;
     // In a side view, dragging along the floor ray is undefined. Project the
     // screen displacement through the picked face and keep the part on the board.
@@ -320,7 +320,7 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
       const ax=anchor%boardSize, ay=Math.floor(anchor/boardSize);
       const left=(Math.min(ax,x)-.5)*PITCH, right=(Math.max(ax,x)+.5)*PITCH;
       const bottom=-(Math.max(ay,y)+.5)*PITCH, top=-(Math.min(ay,y)-.5)*PITCH;
-      marquee.geometry.setFromPoints([[left,top],[right,top],[right,bottom],[left,bottom]].map(([px,py])=>new THREE.Vector3(px,py,0)));
+      marquee.geometry.setFromPoints([[left,top],[right,top],[right,bottom],[left,bottom]].map(([px,py])=>new THREE.Vector3(px,py,baseHeight)));
       marquee.geometry.computeBoundingSphere();
     }
     const plan=footprint(x,y,undefined,gestureStart);
@@ -349,14 +349,19 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
       return;
     }
     ghost.visible = true;
-    const key = plan.map(p=>[p.shape,p.turn,p.bore,p.beam ? p.direction : null,p.thickness].join('/')).join('|');
+    const key = plan.map(p=>[p.x-plan[0].x,p.y-plan[0].y,p.shape,p.turn,p.bore,p.axis,p.pose,p.beam ? p.direction : null,p.thickness].join('/')).join('|');
     if (key!==ghostKey) {
       clearGhost();
       ghostKey = key;
       ghostPlan = plan;
+      const neighbors=new Map(plan.map(p=>[cellKey(p.x,p.y),p]));
       for (const part of plan) {
         const geometry = new THREE.BufferGeometry();
-        const positions = pieceMesh({...part,x:0,y:0},new Map(),sources);
+        const positions=pieceMesh({...part,z:0},neighbors,sources);
+        for (let j=0;j<positions.length;j+=3) {
+          positions[j]-=part.x*PITCH;
+          positions[j+1]+=part.y*PITCH;
+        }
         geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
         const mesh = new THREE.Mesh(geometry,previewMaterials[0]);
         mesh.renderOrder = 1;
@@ -365,8 +370,8 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
     }
     plan.forEach((part,i)=>{
       const mesh = ghost.children[i];
-      mesh.position.set(part.x*PITCH,-part.y*PITCH,0);
-      mesh.material = previewMaterials[Number(part.blocked)];
+      mesh.position.set(part.x*PITCH,-part.y*PITCH,baseHeight);
+      mesh.material = previewMaterials[part.blocked?1:0];
     });
     draw();
   }
@@ -414,7 +419,7 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
     const part = requested?.get(activeCell);
     const selectedBounds = new THREE.Box3();
     if (part) for (const mesh of model.children) {
-      if (mesh.userData.cell===activeCell || (part.beam && mesh.userData.beam===part.beam)) selectedBounds.expandByObject(mesh);
+      if (mesh.userData.level===activeLevel && (mesh.userData.cell===activeCell || (part.beam && mesh.userData.beam===part.beam))) selectedBounds.expandByObject(mesh);
     }
     selectedBounds.getSize(size);
     nav('part-length').textContent = selectedBounds.isEmpty() ? '—' : Number(Math.max(size.x,size.y).toFixed(2))+' mm';
@@ -424,6 +429,7 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
     nav('measure').setAttribute('aria-pressed',String(!dimensionPanel.hidden));
     measure();
   };
+  let activeLevel=0, baseHeight=0, renderedAssembly;
   const message = document.querySelector('#maker-view-status');
   const selectedMaterial = new THREE.MeshStandardMaterial({color:0x247cdd,roughness:.55});
   const bounds = new THREE.Box3();
@@ -437,12 +443,14 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
   selectionFrame.visible = false;
   scene.add(selectionFrame);
   let requested, activeCell, groupSelection=new Set(), marked=null;
+  const handles=rotationHandles(host,()=>camera,rotateSelection,showGhost,clearGhost);
+  positionHandles=()=>handles(bounds,activeCell!=null && selectionFrame.visible && !drag);
   function highlight(cell = activeCell) {
     const part = requested?.get(cell);
     bounds.makeEmpty();
     selectionFrame.position.set(0,0,0);
     for (const mesh of model.children) {
-      const chosen = groupSelection.has(mesh.userData.cell) || mesh.userData.cell===marked || (part && (mesh.userData.cell===cell || (part.beam && mesh.userData.beam===part.beam)));
+      const chosen = mesh.userData.level===activeLevel && (groupSelection.has(mesh.userData.cell) || mesh.userData.cell===marked || (part && (mesh.userData.cell===cell || (part.beam && mesh.userData.beam===part.beam))));
       mesh.material = chosen ? selectedMaterial : materials.get(mesh.userData.kind);
       if (chosen) bounds.expandByObject(mesh);
     }
@@ -458,39 +466,52 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
       mesh.geometry.dispose();
     }
   }
-  function add(positions,kind,cell,beam) {
+  function add(positions,kind,level,cell,beam) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
     geometry.computeVertexNormals();
     const mesh = new THREE.Mesh(geometry,materials.get(kind));
-    mesh.userData = {kind,cell,beam};
+    mesh.userData = {kind,level,cell,beam};
     model.add(mesh);
   }
-  async function update(cells,selection,group,first) {
+  async function update(cells,selection,group,first,level,assembly) {
+    const offsets=levelHeights(assembly);
+    if (activeLevel!==level) {
+      const dz=offsets[level]-baseHeight;
+      camera.position.z+=dz; controls.target.z+=dz; controls.update();
+    }
+    activeLevel=level;
+    baseHeight=offsets[level];
+    grid.position.z=baseHeight-.1;
+    plane.constant=-baseHeight;
     groupSelection=group; marked=first;
     firstMarker.visible=first!==null;
-    if (first!==null) firstMarker.position.set(first%boardSize*PITCH,-Math.floor(first/boardSize)*PITCH,cells.get(first)?.thickness ?? 0);
+    if (first!==null) firstMarker.position.set(first%boardSize*PITCH,-Math.floor(first/boardSize)*PITCH,baseHeight+(cells.get(first)?.thickness ?? 0));
     clearPreview();
     if (inspection.visible) endInspection();
     activeCell = selection;
-    if (requested === cells) return highlight();
+    if (requested===cells && renderedAssembly===assembly) return highlight();
+    renderedAssembly=assembly;
+    selectionFrame.visible=false;
+    positionHandles();
     requested = cells;
-    const corners = insideCorners(cells);
-    const files = new Set([...cells.values()].map(modelFile));
+    const layers=splitLayers(assembly);
+    const corners=[...layers].flatMap(([z,layer])=>insideCorners(layer).map(c=>({...c,z,base:offsets[z]})));
+    const files = new Set([...assembly.values()].map(modelFile));
     if (corners.length) files.add(filletFile);
     try {
       await Promise.all([...files].map(async file=>{
         if (!sources.has(file)) sources.set(file,parseSTL(await loadTechnicSTL(file)));
       }));
-      if (requested !== cells) return;
+      if (requested!==cells || renderedAssembly!==assembly) return;
       clear();
-      for (const piece of cells.values()) add(pieceMesh(piece,cells,sources),piece.shape,cellKey(piece.x,piece.y),piece.beam);
-      for (const corner of corners) add(filletMesh(corner,sources.get(filletFile)),'fillet');
+      for (const [z,layer] of layers) for (const piece of layer.values()) add(pieceMesh(piece,layer,sources,assembly,offsets),piece.shape,z,cellKey(piece.x,piece.y),piece.beam);
+      for (const corner of corners) add(filletMesh(corner,sources.get(filletFile)),'fillet',corner.z);
       highlight();
       message.textContent = '';
       resize();
     } catch {
-      if (requested !== cells) return;
+      if (requested!==cells || renderedAssembly!==assembly) return;
       clear();
       draw();
       requested = undefined;

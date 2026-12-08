@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>テクニックパーツ設計 | Tileform Studio Beta</title>
   <meta name="description" content="テクニック用ビームを設計し、1Lパーツを組み立ててSTLで書き出せます。">
-  <link rel="stylesheet" href="./beta/technic.css?v=15">
+  <link rel="stylesheet" href="./beta/technic.css?v=16">
   <script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script>
 </head>
 <body class="technic-site">
@@ -26,11 +26,22 @@
       <button type="button" id="maker-export" disabled>STLを書き出す</button>
     </div>
   </div>
+  <div class="workplane-bar">
+    <label>Z <select id="maker-level" aria-label="作業面の高さ"></select></label>
+    <button type="button" id="maker-range" aria-pressed="false">範囲選択</button>
+    <button type="button" id="maker-clipboard-copy" title="Ctrl+C / ⌘C">コピー</button>
+    <button type="button" id="maker-paste" title="Ctrl+V / ⌘V">貼り付け</button>
+  </div>
   <div class="assembly-editor">
     <figure class="assembly-view">
       <figcaption><span id="maker-mode" role="status">移動モード</span> · 3Dビュー</figcaption>
       <div class="view-stage">
         <div id="maker-view"></div>
+        <div class="rotation-tools" hidden>
+          <canvas hidden aria-hidden="true"></canvas>
+          <button type="button" data-axis="x" aria-label="X軸回転" title="X軸回転">↻ X</button>
+          <button type="button" data-axis="y" aria-label="Y軸回転" title="Y軸回転">↻ Y</button>
+        </div>
         <div class="view-navigation">
           <div class="cube-space"><div id="view-cube">
                 <button type="button" id="maker-right" data-face="right" title="右から" aria-label="右から">右</button>
@@ -64,8 +75,8 @@
         <button type="button" name="maker-shape" value="two-rounded" aria-pressed="false"><span class="shape-icon maker-piece" data-shape="two-rounded" aria-hidden="true"></span><span>1L 両端丸型</span></button>
         <button type="button" name="maker-shape" value="beam" aria-pressed="false"><span class="beam-icon" aria-hidden="true"></span><span>直線ビーム</span></button>
       </fieldset>
-      <div id="maker-bore" hidden><label><span id="maker-bore-label">穴の向き</span><select id="maker-bore-axis">
-        <option value="" hidden disabled>複数の向き</option><option value="vertical">上向き（5.0 mm）</option><option value="horizontal">横向き（4.9 mm）</option>
+      <div id="maker-bore" hidden><label><span>追加する穴の向き</span><select id="maker-bore-axis">
+        <option value="vertical">上向き（5.0 mm）</option><option value="x">X方向（4.9 mm）</option><option value="y">Y方向（4.9 mm）</option>
       </select></label></div>
       <div id="beam-options" hidden>
         <div role="tablist" aria-label="直線ビーム"><button type="button" role="tab" id="length-tab" aria-controls="length-panel" aria-selected="true">長さ・寸法</button><button type="button" role="tab" id="direction-tab" aria-controls="direction-panel" aria-selected="false">配置方向</button></div>
@@ -80,12 +91,14 @@
       </div>
       <fieldset class="part-tools">
         <legend>選択中のパーツ</legend>
+        <div id="maker-selected-bore" hidden><label><span>選択中の穴の向き</span><select id="maker-selected-axis">
+          <option value="" hidden disabled>複数の向き</option><option value="vertical">上向き（5.0 mm）</option><option value="x">X方向（4.9 mm）</option><option value="y">Y方向（4.9 mm）</option>
+        </select></label></div>
         <div class="maker-actions">
-          <button type="button" id="maker-range" aria-pressed="false">範囲選択</button>
           <button type="button" id="maker-move" aria-pressed="false">移動</button>
           <button type="button" id="maker-rotate">90°回転</button>
           <button type="button" id="maker-change">形状変更</button>
-          <button type="button" id="maker-copy" aria-pressed="false">複製</button>
+          <button type="button" id="maker-copy" title="Ctrl+D / ⌘D" aria-pressed="false">複製</button>
           <button type="button" id="maker-mirror" aria-pressed="false">左右反転して複製</button>
           <button type="button" id="maker-delete">削除</button>
         </div>
@@ -127,6 +140,8 @@
   <p>複製を選び、コピー先を押してください。もう一度「複製」を押すとキャンセルできます。</p>
   <p>始点と終点を指定すると、縦・横の近い方向にビームが揃います。穴中心間距離は2つの穴を順に選んで測ります。</p>
   <p>範囲選択は対角の2点を指定します。3Dビューではドラッグでも囲めます。ビームの一部を囲むとビーム全体を選択します。</p>
+  <p>選択したパーツの ↻ X・↻ Y を押すと90°回転します。ドラッグして角度を選ぶこともできます。ビームの穴は配置位置を保って向きを変えます。</p>
+  <p>Zで作業面を切り替えます。範囲選択後、Ctrl+Cでコピー、Ctrl+Vで貼り付け、Ctrl+Dで複製できます。Macでは⌘を使います。</p>
   <h3>3Dビュー</h3>
   <p>キューブの面で視点を選び、⌂でホーム視点、⛶でパーツ全体を表示します。◈で平行投影と透視投影を切り替えます。</p>
   <p>背景をドラッグして回転し、スクロールで拡大・縮小します。</p>
@@ -136,13 +151,13 @@
 </dialog>
 <script type="module">
 import {browserSettings} from './settings.js?v=1.9.14-beta.1';
-import {setupLanguage} from './language.js?v=1.9.14-beta.15';
+import {setupLanguage} from './language.js?v=1.9.14-beta.16';
 setupLanguage(() => {}, browserSettings(true));
 const help = document.querySelector('#beta-help');
 const helpButton = document.querySelector('#help-open');
 helpButton.onclick = () => help.showModal();
 help.onclose = () => helpButton.focus();
 </script>
-<script type="module" src="./beta/assembly.js?v=14"></script>
+<script type="module" src="./beta/assembly.js?v=15"></script>
 </body>
 </html>
