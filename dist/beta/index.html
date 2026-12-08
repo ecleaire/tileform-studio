@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>テクニックパーツ設計 | Tileform Studio Beta</title>
   <meta name="description" content="テクニック用ビームを設計し、1Lパーツを組み立ててSTLで書き出せます。">
-  <link rel="stylesheet" href="./beta/technic.css?v=6">
+  <link rel="stylesheet" href="./beta/technic.css?v=7">
   <script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script>
 </head>
 <body class="technic-site">
@@ -21,9 +21,9 @@
   <div class="assembly-editor">
     <p>形を選び、作業面の空きマスをクリックして置きます。置いたパーツを選ぶと回転・移動できます。</p>
     <figure class="assembly-view">
-      <figcaption>3Dビュー <small>ドラッグで回転 · スクロールでズーム</small></figcaption>
+      <figcaption>3Dビュー <small>パーツをドラッグで移動 · 背景をドラッグで回転</small></figcaption>
       <div id="maker-view"></div>
-      <div class="camera-tools"><button type="button" id="maker-iso">斜めから</button><button type="button" id="maker-top">真上から</button></div>
+      <div class="camera-tools"><button type="button" id="maker-volume">175 × 175 × 175 mm</button><button type="button" id="maker-iso">斜めから</button><button type="button" id="maker-top">真上から</button></div>
       <p role="status" id="maker-view-status"></p>
     </figure>
     <div class="tool-controls maker-inspector">
@@ -35,10 +35,12 @@
       </fieldset>
       <div id="beam-options" hidden>
         <div role="tablist" aria-label="直線ビーム"><button type="button" role="tab" id="length-tab" aria-controls="length-panel" aria-selected="true">長さ・寸法</button><button type="button" role="tab" id="direction-tab" aria-controls="direction-panel" aria-selected="false">配置方向</button></div>
-        <div id="length-panel" role="tabpanel" aria-labelledby="length-tab" class="beam-fields">
-          <label>長さ（穴数）<input id="beam-holes" type="number" min="2" max="9" step="1" value="4" required></label>
+        <div id="length-panel" role="tabpanel" aria-labelledby="length-tab">
+          <label>長さ（穴数）<input id="beam-holes" type="number" min="2" max="21" step="1" value="4" required></label>
+          <details id="beam-advanced"><summary>詳細設定</summary><div class="beam-fields">
           <label>穴径 (mm)<input id="beam-diameter" type="number" min="4" max="5.6" step=".1" value="4.9" required></label>
           <label>厚さ (mm)<input id="beam-thickness" type="number" min="2" max="12" step=".1" value="7.8" required></label>
+          </div></details>
         </div>
         <div id="direction-panel" role="tabpanel" aria-labelledby="direction-tab" hidden><select id="beam-direction" aria-label="配置方向"><option value="0">右へ</option><option value="1">下へ</option><option value="2">左へ</option><option value="3">上へ</option></select></div>
         <p id="beam-length"></p><button id="beam-apply" type="button" hidden>選択したビームに適用</button>
@@ -64,9 +66,9 @@
 </main>
 <script type="module">
 import {browserSettings} from './settings.js?v=1.9.14-beta.1';
-import {setupLanguage} from './language.js?v=1.9.14-beta.6';
+import {setupLanguage} from './language.js?v=1.9.14-beta.7';
 setupLanguage(() => {}, browserSettings(true));
 </script>
-<script type="module" src="./beta/assembly.js?v=2"></script>
+<script type="module" src="./beta/assembly.js?v=3"></script>
 </body>
 </html>

@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import {OrbitControls} from '../vendor/OrbitControls.js';
 import {parseSTL, PITCH} from '../core.js?v=1.9.14';
-import {boardSize, cellKey, insideCorners, pieceMesh, filletMesh, filletFile} from './assembly-solid.js?v=2';
+import {workspaceSize, boardSize, cellKey, insideCorners, pieceMesh, filletMesh, filletFile} from './assembly-solid.js?v=3';
 import {loadTechnicSTL, presets} from './technic-assets.js';
 
-export function createView(host,selectCell) {
+export function createView(host,selectCell,movePart) {
   const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   host.append(renderer.domElement);
@@ -32,12 +32,26 @@ export function createView(host,selectCell) {
   grid.rotation.x = Math.PI/2;
   grid.position.set(center,-center,-.1);
   scene.add(grid,camera);
-  const radius = span * .68;
+  const frameGeometry = new THREE.BoxGeometry(workspaceSize,workspaceSize,workspaceSize);
+  const frame = new THREE.LineSegments(new THREE.EdgesGeometry(frameGeometry),new THREE.LineBasicMaterial({color:0x7d91ac,transparent:true,opacity:.35}));
+  frameGeometry.dispose();
+  frame.position.set(center,-center,workspaceSize/2);
+  scene.add(frame);
+  let radius = span * .68;
+  document.querySelector('#maker-volume').onclick = () => {
+    controls.target.copy(frame.position);
+    camera.position.copy(frame.position).add(new THREE.Vector3(160,-230,170));
+    radius = workspaceSize * .91;
+    camera.zoom = 1;
+    resize();
+    controls.update();
+  };
   function setView(top) {
+    radius = span * .68;
     controls.target.set(center,-center,0);
     camera.position.copy(controls.target).add(top ? new THREE.Vector3(0,-.001,120) : new THREE.Vector3(34,-75,100));
     camera.zoom = 1;
-    camera.updateProjectionMatrix();
+    resize();
     controls.update();
     draw();
   }
@@ -46,23 +60,66 @@ export function createView(host,selectCell) {
   setView(false);
   const ray = new THREE.Raycaster();
   const plane = new THREE.Plane(new THREE.Vector3(0,0,1),0);
-  let press;
   const canvas = renderer.domElement;
-  canvas.addEventListener('pointerdown',event=>{
-    press = event.isPrimary && event.button===0 ? [event.clientX,event.clientY] : null;
-  });
-  canvas.addEventListener('pointercancel',()=>{ press=null; });
-  canvas.addEventListener('pointerup',event=>{
-    if (!press || Math.hypot(event.clientX-press[0],event.clientY-press[1])>4) return;
-    press = null;
+  let press, drag;
+  function pointerPoint(event) {
     const box = canvas.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(2*(event.clientX-box.left)/box.width-1,1-2*(event.clientY-box.top)/box.height),camera);
-    const hit = ray.intersectObjects(model.children,false).find(hit=>hit.object.userData.cell!==undefined);
-    if (hit) return selectCell(hit.object.userData.cell);
-    const point = ray.ray.intersectPlane(plane,new THREE.Vector3());
+    return ray.ray.intersectPlane(plane,new THREE.Vector3());
+  }
+  function cellAt(point) {
     if (!point) return;
     const x=Math.round(point.x/PITCH), y=Math.round(-point.y/PITCH);
-    if (x>=0 && x<boardSize && y>=0 && y<boardSize) selectCell(cellKey(x,y));
+    if (x>=0 && x<boardSize && y>=0 && y<boardSize) return cellKey(x,y);
+  }
+  function dragOffset(event) {
+    const point = pointerPoint(event);
+    if (!point) return;
+    return [Math.round((point.x-drag.start.x)/PITCH),Math.round((drag.start.y-point.y)/PITCH)];
+  }
+  canvas.addEventListener('pointerdown',event=>{
+    if (!event.isPrimary || event.button!==0) return;
+    press = [event.clientX,event.clientY];
+    const point = pointerPoint(event);
+    const hit = ray.intersectObjects(model.children,false).find(hit=>hit.object.userData.cell!==undefined);
+    const source = hit?.object.userData.cell ?? cellAt(point);
+    const part = requested?.get(source);
+    if (!part || !point) return;
+    drag = {id:event.pointerId,source,start:point,meshes:model.children.filter(mesh=>
+      mesh.userData.cell===source || (part.beam && mesh.userData.beam===part.beam))};
+    canvas.setPointerCapture(event.pointerId);
+    event.stopImmediatePropagation();
+  },true);
+  canvas.addEventListener('pointermove',event=>{
+    if (!drag || drag.id!==event.pointerId) return;
+    const offset = dragOffset(event);
+    if (offset) for (const mesh of drag.meshes) mesh.position.set(offset[0]*PITCH,-offset[1]*PITCH,0);
+    draw();
+  });
+  function finish(event) {
+    if (!drag || drag.id!==event.pointerId) return;
+    const {source,meshes} = drag;
+    const offset = dragOffset(event);
+    const click = Math.hypot(event.clientX-press[0],event.clientY-press[1])<=4;
+    drag = press = null;
+    meshes.forEach(mesh=>mesh.position.set(0,0,0));
+    draw();
+    event.stopImmediatePropagation();
+    if (event.type!=='pointerup') return;
+    if (click) return selectCell(source);
+    if (!offset) return;
+    const x=source%boardSize+offset[0], y=Math.floor(source/boardSize)+offset[1];
+    if (x>=0 && x<boardSize && y>=0 && y<boardSize) movePart(source,cellKey(x,y));
+  }
+  canvas.addEventListener('pointercancel',finish,true);
+  canvas.addEventListener('lostpointercapture',finish,true);
+  canvas.addEventListener('pointerup',finish,true);
+  canvas.addEventListener('pointerup',event=>{
+    if (!press) return;
+    const click = Math.hypot(event.clientX-press[0],event.clientY-press[1])<=4;
+    press = null;
+    const target = cellAt(pointerPoint(event));
+    if (click && target!==undefined) selectCell(target);
   });
   function resize() {
     const {clientWidth:w, clientHeight:h} = host;

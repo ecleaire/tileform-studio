@@ -1,22 +1,22 @@
 import {browserSettings} from '../settings.js?v=1.9.14-beta.1';
 import {loadTechnicSTL, presets} from './technic-assets.js';
-import {boardSize, buildAssembly, cellKey, filletFile, insideCorners} from './assembly-solid.js?v=2';
+import {boardSize, buildAssembly, cellKey, filletFile, insideCorners} from './assembly-solid.js?v=3';
 
 const storage = browserSettings(true);
 const key = 'tileform.assembly.v1';
 const get = id => document.querySelector('#maker-' + id);
 const grid = get('grid'), status = get('status'), download = get('export');
 const example = [
-  {x:3,y:3,shape:'two-rounded',turn:0},
-  {x:3,y:4,shape:'one-rounded',turn:3},
-  {x:4,y:4,shape:'square',turn:0},
-  {x:5,y:4,shape:'two-rounded',turn:1}
+  {x:9,y:9,shape:'two-rounded',turn:0},
+  {x:9,y:10,shape:'one-rounded',turn:3},
+  {x:10,y:10,shape:'square',turn:0},
+  {x:11,y:10,shape:'two-rounded',turn:1}
 ];
 const line = [
-  {x:2,y:4,shape:'two-rounded',turn:3},
-  {x:3,y:4,shape:'square',turn:0},
-  {x:4,y:4,shape:'square',turn:0},
-  {x:5,y:4,shape:'two-rounded',turn:1}
+  {x:8,y:10,shape:'two-rounded',turn:3},
+  {x:9,y:10,shape:'square',turn:0},
+  {x:10,y:10,shape:'square',turn:0},
+  {x:11,y:10,shape:'two-rounded',turn:1}
 ];
 const fromPieces = pieces => new Map(pieces.map(piece => [cellKey(piece.x, piece.y),piece]));
 const shapeNames = {square:'1L 角型','one-rounded':'1L 片端丸型','two-rounded':'1L 両端丸型'};
@@ -187,24 +187,31 @@ beamInput('apply').onclick = ()=>{
   if (group.length) placeBeam(group[0].x,group[0].y,readBeam(),group);
 };
 
+function movePart(source,index) {
+  const piece = cells.get(source);
+  if (!piece || source === index) return;
+  const x = index % boardSize, y = Math.floor(index / boardSize);
+  const group = groupOf(piece);
+  if (group.length) {
+    const dx = x-piece.x, dy = y-piece.y;
+    placeBeam(group[0].x+dx,group[0].y+dy,{...group[0],length:group.length},group);
+    return;
+  }
+  if (cells.has(index)) {
+    status.textContent = '移動先の空きマスを選んでください。';
+    return;
+  }
+  const next = new Map(cells);
+  next.delete(source);
+  next.set(index,{...piece,x,y});
+  edit(next,index);
+}
+
 function selectCell(index) {
   focusCell = index;
   const x = index % boardSize, y = Math.floor(index / boardSize);
   if (moving) {
-    const group = groupOf(cells.get(selected));
-    if (cells.has(index) && !group.some(part=>cellKey(part.x,part.y)===index)) {
-      status.textContent = '移動先の空きマスを選んでください。';
-      render();
-      return;
-    }
-    if (group.length) {
-      placeBeam(x,y,{...group[0],length:group.length},group);
-      return;
-    }
-    const next = new Map(cells);
-    next.set(index,{...next.get(selected),x,y});
-    next.delete(selected);
-    edit(next,index);
+    movePart(selected,index);
   } else if (cells.has(index)) {
     selected = index;
     const group = groupOf(cells.get(index));
@@ -296,8 +303,12 @@ download.onclick = async () => {
 render();
 
 // Keep grid editing available while the 3D renderer starts.
-import('./assembly-view.js').then(({createView}) => {
-  const update = createView(document.querySelector('#maker-view'),selectCell);
+import('./assembly-view.js?v=2').then(({createView}) => {
+  const update = createView(document.querySelector('#maker-view'),selectCell,(source,target)=>{
+    const group = groupOf(cells.get(source));
+    if (group.length) loadBeam(group);
+    movePart(source,target);
+  });
   refreshView = () => update(cells,selected);
   refreshView();
 }).catch(() => {

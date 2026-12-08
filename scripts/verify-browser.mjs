@@ -540,7 +540,7 @@ try{
   const standardBeforeBeta = await standardSettings();
   assert.equal(await evaluate("document.querySelector('#beta-link').textContent"),'ベータ版を試す');
   await click('#beta-link');
-  const betaReady = "location.pathname.endsWith('/beta/') && document.querySelectorAll('.maker-cell').length===81 && Boolean(document.querySelector('#maker-view canvas'))";
+  const betaReady = "location.pathname.endsWith('/beta/') && document.querySelectorAll('.maker-cell').length===441 && Boolean(document.querySelector('#maker-view canvas'))";
   await poll(()=>evaluate(betaReady),'Technic beta from standard app');
   assert.equal(await evaluate('location.href'),origin+'/beta/');
   assert.equal(await evaluate("document.querySelector('#normal-link').textContent"),'通常版に戻る');
@@ -551,23 +551,32 @@ try{
   await click('[name="maker-shape"][value="beam"]');
   assert.equal(await evaluate("document.querySelector('#length-panel').checkVisibility()"),true);
   await setField('beam-holes','4');
+  assert.equal(await evaluate("document.querySelector('#beam-diameter').checkVisibility()"),false);
+  await click('#beam-advanced summary');
   await setField('beam-diameter','5');
   await setField('beam-thickness','6');
   await click('#maker-top');
-  const target = await evaluate(`(async()=>{
+  const screenPoint = (x,y) => evaluate(`(async()=>{
     const canvas=document.querySelector('#maker-view canvas');
     canvas.scrollIntoView({block:'center'});
     await new Promise(requestAnimationFrame);
     const camera=window.__tileformScenes.find(s=>s.getObjectByName('technic-assembly')).children.find(obj=>obj.isCamera);
-    const point=camera.position.clone().set(8,-24,0).project(camera);
+    const point=camera.position.clone().set(${x},${y},0).project(camera);
     const box=canvas.getBoundingClientRect();
     return {x:box.left+(point.x+1)*box.width/2,y:box.top+(1-point.y)*box.height/2};
   })()`);
+  const target = await screenPoint(8,-24);
   for (const type of ['mousePressed','mouseReleased']) await send('Input.dispatchMouseEvent',{type,button:'left',clickCount:1,...target});
   assert.equal(await evaluate("document.querySelectorAll('.maker-cell .maker-piece:not([hidden])').length"),4);
   await setField('beam-holes','6');
   await click('#beam-apply');
   assert.equal(await evaluate("document.querySelectorAll('.maker-cell .maker-piece:not([hidden])').length"),6);
+  // Grab the second hole and move the entire beam two rows.
+  const grab = await screenPoint(16,-24), drop = await screenPoint(16,-40);
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...grab});
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,...drop});
+  await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...drop});
+  assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.maker-cell')).filter(el=>!el.firstElementChild.hidden).map(el=>Number(el.dataset.cell))"),[106,107,108,109,110,111]);
   await click('#maker-export');
   await poll(()=>evaluate("window.__lastFilename==='Tileform_Technic_Assembly.stl' && Boolean(window.__lastExport)"),'integrated beam export');
   const exportedMesh = () => evaluate(`(async()=>{
@@ -601,42 +610,42 @@ try{
   const placedShape = index => evaluate(`document.querySelector('[data-cell="${index}"] .maker-piece').dataset.shape`);
   const previewParts = () => evaluate("window.__tileformScenes.flatMap(scene=>scene.getObjectByName('technic-assembly')?.children.map(mesh=>Array.from(mesh.geometry.attributes.position.array.slice(0,9))) || [])");
   await poll(async()=>(await previewParts()).length===5,'four parts and inside fillet in 3D');
-  await click('[data-cell="31"]');
-  assert.equal(await placedShape(31),'square');
+  await click('[data-cell="199"]');
+  assert.equal(await placedShape(199),'square');
   await click('[name="maker-shape"][value="two-rounded"]');
   await click('#maker-change');
-  assert.equal(await placedShape(31),'two-rounded');
+  assert.equal(await placedShape(199),'two-rounded');
   const beforeRotation = await previewParts();
   await click('#maker-rotate');
   await poll(async()=>JSON.stringify(await previewParts())!==JSON.stringify(beforeRotation),'3D rotation');
-  assert.equal(await evaluate("document.querySelector('[data-cell=\"31\"] .maker-piece').style.transform"),'rotate(90deg)');
+  assert.equal(await evaluate("document.querySelector('[data-cell=\"199\"] .maker-piece').style.transform"),'rotate(90deg)');
   await click('#maker-move');
-  await click('[data-cell="32"]');
-  assert.equal(await placedShape(31),'');
-  assert.equal(await placedShape(32),'two-rounded');
+  await click('[data-cell="200"]');
+  assert.equal(await placedShape(199),'');
+  assert.equal(await placedShape(200),'two-rounded');
   await poll(async()=>(await previewParts()).length===7,'moved part and two fillets in 3D');
   await click('#maker-delete');
-  assert.equal(await placedShape(32),'');
+  assert.equal(await placedShape(200),'');
   await click('#maker-undo');
-  assert.equal(await placedShape(32),'two-rounded');
+  assert.equal(await placedShape(200),'two-rounded');
   await click('#maker-clear');
   await poll(async()=>(await previewParts()).length===0,'empty 3D view');
   await click('#maker-line');
   await poll(async()=>(await previewParts()).length===4,'straight assembly in 3D');
   await click('#maker-l');
   await click('[name="maker-shape"][value="square"]');
-  await click('[data-cell="41"]');
+  await click('[data-cell="221"]');
   await click('#maker-change');
   await click('[name="maker-shape"][value="two-rounded"]');
-  await click('[data-cell="42"]');
-  assert.equal(await evaluate("document.querySelector('[data-cell=\"42\"] .maker-piece').style.transform"),'rotate(90deg)');
+  await click('[data-cell="222"]');
+  assert.equal(await evaluate("document.querySelector('[data-cell=\"222\"] .maker-piece').style.transform"),'rotate(90deg)');
   await click('#maker-undo');
   await click('#maker-undo');
   await click('#maker-export');
   await poll(()=>evaluate("window.__lastFilename==='Tileform_Technic_Assembly.stl'"),'assembled part STL');
   assert.deepEqual(await exportedMesh(),{dimensions:[23.8,15.8,7.8],closed:true,euler:2-2*4});
   const exportedFillet = await evaluate(`(async()=>{
-    const view = new DataView(await window.__lastExport.arrayBuffer()), x = 28.1, y = -27.9;
+    const view = new DataView(await window.__lastExport.arrayBuffer()), x = 76.1, y = -75.9;
     for (let face=0;face<view.getUint32(80,true);face++) {
       const start = 84+face*50;
       if (view.getFloat32(start+8,true)<.99 || view.getFloat32(start+20,true)<7.79) continue;
@@ -663,7 +672,7 @@ try{
   await send('Page.reload');
   await poll(()=>evaluate(`performance.timeOrigin!==${betaTime} && ${betaReady}`),'beta settings reloaded');
   assert.equal(await placedShape(0),'');
-  assert.equal(await placedShape(40),'square');
+  assert.equal(await placedShape(220),'square');
   await click('#normal-link');
   await poll(()=>evaluate("Boolean(document.querySelector('#beta-link')) && !document.querySelector('#export')?.disabled"),'standard app from beta');
   assert.deepEqual(await standardSettings(),standardBeforeBeta);

@@ -1,7 +1,8 @@
 import {binarySTL, indexedMesh, parseSTL, PITCH} from '../core.js?v=1.9.14';
 import {partWidth, presets} from './technic-assets.js';
 
-export const boardSize = 9;
+export const workspaceSize = 175;
+export const boardSize = Math.floor(workspaceSize / PITCH);
 export const filletFile = 'MetaFillet.stl';
 export const cellKey = (x, y) => y * boardSize + x;
 const half = partWidth / 2;
