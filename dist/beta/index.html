@@ -51,6 +51,7 @@
       </div>
       <div class="camera-tools"><button type="button" id="maker-volume">175 × 175 × 175 mm</button>
         <button type="button" id="maker-measure" aria-pressed="false" aria-controls="maker-dimensions">寸法</button>
+        <button type="button" id="maker-distance" aria-pressed="false">穴中心間距離</button><output id="maker-distance-result"></output>
         <button type="button" id="maker-end-inspection" hidden>色分けを終了</button>
       </div>
       <div id="maker-dimensions" hidden><span>全体（幅 × 奥行 × 高さ）</span> <output id="maker-size"></output><br><span>選択パーツ（長さ）</span> <output id="maker-part-length"></output></div>
@@ -73,19 +74,25 @@
           </div></details>
         </div>
         <div id="direction-panel" role="tabpanel" aria-labelledby="direction-tab" hidden><select id="beam-direction" aria-label="配置方向"><option value="0">右へ</option><option value="1">下へ</option><option value="2">左へ</option><option value="3">上へ</option></select></div>
-        <p id="beam-length"></p><button id="beam-apply" type="button" hidden>選択したビームに適用</button>
+        <button type="button" id="maker-endpoints" aria-pressed="false">始点・終点で配置</button> <output id="maker-endpoint-count"></output><p id="beam-length"></p><button id="beam-apply" type="button" hidden>選択したビームに適用</button>
       </div>
       <fieldset class="part-tools">
         <legend>選択中のパーツ</legend>
         <div class="maker-actions">
+          <button type="button" id="maker-range" aria-pressed="false">範囲選択</button>
           <button type="button" id="maker-move" aria-pressed="false">移動</button>
           <button type="button" id="maker-rotate">90°回転</button>
           <button type="button" id="maker-change">形状変更</button>
           <button type="button" id="maker-copy" aria-pressed="false">複製</button>
+          <button type="button" id="maker-mirror" aria-pressed="false">左右反転して複製</button>
           <button type="button" id="maker-delete">削除</button>
         </div>
       </fieldset>
       <details class="plan-view"><summary>平面図</summary><div id="maker-grid" role="group" aria-label="テクニックパーツの配置"></div></details>
+      <details class="project-options"><summary>編集用ファイル</summary>
+        <div class="maker-actions"><button type="button" id="maker-save-project">保存</button><button type="button" id="maker-open-project">読み込む</button></div>
+        <input type="file" id="maker-project-file" accept=".json,application/json" hidden>
+      </details>
       <details class="layout-options"><summary>配置例・全消去</summary>
         <div class="maker-actions">
           <button type="button" id="maker-l">L字の例</button>
@@ -116,6 +123,8 @@
   <p>Ctrl（Macでは⌘）+ Z で1手戻し、Shift を加えるとやり直せます。</p>
   <p>半透明の形が配置予定位置です。赤い部分は重なり、または範囲外です。タッチ操作では空きマスからドラッグして離すと配置できます。</p>
   <p>複製を選び、コピー先を押してください。もう一度「複製」を押すとキャンセルできます。</p>
+  <p>始点と終点を指定すると、縦・横の近い方向にビームが揃います。穴中心間距離は2つの穴を順に選んで測ります。</p>
+  <p>範囲選択は対角の2点を指定します。3Dビューではドラッグでも囲めます。ビームの一部を囲むとビーム全体を選択します。</p>
   <h3>3Dビュー</h3>
   <p>キューブの面で視点を選び、⌂でホーム視点、⛶でパーツ全体を表示します。◈で平行投影と透視投影を切り替えます。</p>
   <p>背景をドラッグして回転し、スクロールで拡大・縮小します。</p>
@@ -125,13 +134,13 @@
 </dialog>
 <script type="module">
 import {browserSettings} from './settings.js?v=1.9.14-beta.1';
-import {setupLanguage} from './language.js?v=1.9.14-beta.13';
+import {setupLanguage} from './language.js?v=1.9.14-beta.14';
 setupLanguage(() => {}, browserSettings(true));
 const help = document.querySelector('#beta-help');
 const helpButton = document.querySelector('#help-open');
 helpButton.onclick = () => help.showModal();
 help.onclose = () => helpButton.focus();
 </script>
-<script type="module" src="./beta/assembly.js?v=11"></script>
+<script type="module" src="./beta/assembly.js?v=12"></script>
 </body>
 </html>

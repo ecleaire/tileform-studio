@@ -2,6 +2,8 @@ import {browserSettings} from '../settings.js?v=1.9.14-beta.1';
 import {loadTechnicSTL, presets} from './technic-assets.js';
 import {boardSize, buildAssembly, cellKey, filletFile, insideCorners} from './assembly-solid.js?v=5';
 
+import {directions as steps,parseProject,serializeProject} from './project.js?v=1';
+import {PITCH} from '../core.js?v=1.9.14';
 const storage = browserSettings(true);
 const key = 'tileform.assembly.v1';
 const get = id => document.querySelector('#maker-' + id);
@@ -24,6 +26,30 @@ const inBoard = value => Number.isInteger(value) && value >= 0 && value < boardS
 let cells = fromPieces(example), selected = null, moving = false, exporting = false, focusCell = cellKey(4,4);
 const history = [], redoHistory = [];
 let copying = false, view;
+let tool = '', start = null, batch = new Set();
+const prompts = {
+  range:['範囲の始点を選んでください。','範囲の対角を選んでください。'],
+  endpoints:['ビームの始点を選んでください。','ビームの終点を選んでください。'],
+  distance:['1つ目の穴を選んでください。','2つ目の穴を選んでください。']
+};
+function resetTool() {
+  tool = '';
+  start = null;
+  get('distance-result').textContent = '';
+}
+function toggleTool(name) {
+  const enable = tool!==name;
+  resetTool();
+  moving = copying = false;
+  if (enable) {
+    tool = name;
+    if (name!=='endpoints') activeShape = null;
+    if (name==='endpoints') activeShape='beam';
+    if (name!=='mirror') { selected=null; batch=new Set(); }
+  }
+  status.textContent = enable ? prompts[name]?.[0] || 'コピー先の空きマスを選んでください。' : '';
+  render();
+}
 let refreshView = () => {};
 
 try {
@@ -56,18 +82,19 @@ function gridPreview(event) {
   const button = event.target.closest('[data-cell]');
   if (!button || !view) return;
   const index = Number(button.dataset.cell);
-  view.showGhost(footprint(index%boardSize,Math.floor(index/boardSize)));
+  view.previewCell(index%boardSize,Math.floor(index/boardSize));
 }
 grid.addEventListener('pointerover',gridPreview);
 grid.addEventListener('focusin',gridPreview);
-grid.addEventListener('pointerleave',()=>view?.clearGhost());
-grid.addEventListener('focusout',()=>view?.clearGhost());
+grid.addEventListener('pointerleave',()=>view?.clearPreview());
+grid.addEventListener('focusout',()=>view?.clearPreview());
 
 function render() {
   refreshView();
   for (const button of palette) button.setAttribute('aria-pressed',String(activeShape===button.value));
+  for (const name of ['mirror','endpoints','range','distance']) get(name).setAttribute('aria-pressed',String(tool===name));
   get('copy').setAttribute('aria-pressed',String(copying));
-  get('mode').textContent = copying ? '複製モード' : activeShape ? '追加モード' : '移動モード';
+  get('mode').textContent = ({range:'範囲選択',endpoints:'始点・終点で配置',distance:'穴中心間距離',mirror:'左右反転して複製'})[tool] || (copying ? '複製モード' : activeShape ? '追加モード' : '移動モード');
   showBeamOptions();
   for (const button of buttons) {
     const index = Number(button.dataset.cell), piece = cells.get(index);
@@ -75,15 +102,15 @@ function render() {
     const marker = button.firstElementChild;
     button.tabIndex = index === focusCell ? 0 : -1;
     const selectedBeam = cells.get(selected)?.beam;
-    button.setAttribute('aria-pressed', String(index === selected || Boolean(selectedBeam && piece?.beam === selectedBeam)));
+    button.setAttribute('aria-pressed', String(batch.has(index) || index === start || index === selected || Boolean(selectedBeam && piece?.beam === selectedBeam)));
     const label = `列 ${x+1} · 行 ${y+1}`;
     button.setAttribute('aria-label', piece ? label + ' · ' + shapeNames[piece.shape] : label);
     marker.hidden = !piece;
     marker.dataset.shape = piece?.shape ?? '';
     marker.style.transform = `rotate(${(piece?.turn ?? 0)*90}deg)`;
   }
-  for (const id of ['change','rotate','move','copy','delete']) get(id).disabled = !cells.has(selected);
-  get('change').disabled = !activeShape || !cells.has(selected) || activeShape==='beam' || Boolean(cells.get(selected)?.beam);
+  for (const id of ['change','rotate','move','copy','mirror','delete']) get(id).disabled = !cells.has(selected);
+  get('change').disabled = batch.size>0 || !activeShape || !cells.has(selected) || activeShape==='beam' || Boolean(cells.get(selected)?.beam);
   get('move').setAttribute('aria-pressed',String(moving));
   get('undo').disabled = !history.length;
   get('redo').disabled = !redoHistory.length;
@@ -123,13 +150,16 @@ function orientConnections(layout, previous) {
   }
 }
 
-function edit(next, nextSelection = selected) {
+function edit(next, nextSelection = selected, nextBatch = new Set(), preserve = []) {
   redoHistory.length = 0;
-  history.push({cells,selected});
+  history.push({cells,selected,batch});
   if (history.length > 50) history.shift();
   const copiedPart = copying && next.get(nextSelection);
   orientConnections(next,cells);
   if (copiedPart) next.set(nextSelection,copiedPart);
+  for (const part of preserve) next.set(cellKey(part.x,part.y),part);
+  batch = nextBatch;
+  resetTool();
   cells = next;
   selected = nextSelection;
   copying = false;
@@ -141,7 +171,7 @@ function edit(next, nextSelection = selected) {
 let activeShape = null;
 const palette = [...document.querySelectorAll('[name="maker-shape"]')];
 const beamInput = name => document.querySelector('#beam-'+name);
-const steps = [[1,0],[0,1],[-1,0],[0,-1]];
+
 
 function groupOf(piece) {
   return piece?.beam ? [...cells.values()].filter(item=>item.beam===piece.beam).sort((a,b)=>a.offset-b.offset) : [];
@@ -157,7 +187,7 @@ document.querySelector('#length-tab').onclick = () => dimensionTab(true);
 document.querySelector('#direction-tab').onclick = () => dimensionTab(false);
 
 function showBeamOptions() {
-  const enabled = activeShape==='beam' || (!activeShape && Boolean(cells.get(selected)?.beam));
+  const enabled = !batch.size && (activeShape==='beam' || (!activeShape && Boolean(cells.get(selected)?.beam)));
   beamInput('options').hidden = !enabled;
   beamInput('apply').hidden = !enabled || !cells.get(selected)?.beam;
   const count = beamInput('holes');
@@ -165,6 +195,8 @@ function showBeamOptions() {
 }
 beamInput('holes').oninput = showBeamOptions;
 palette.forEach(button=>button.onclick=()=>{
+  resetTool();
+  batch = new Set();
   activeShape = activeShape===button.value ? null : button.value;
   if (!activeShape || activeShape === 'beam') selected = null;
   copying = false;
@@ -173,9 +205,9 @@ palette.forEach(button=>button.onclick=()=>{
   status.textContent = '';
   render();
 });
-function readBeam(report = true) {
+function readBeam(report = true, endpoints = false) {
   const inputs = ['holes','diameter','thickness'].map(beamInput);
-  const invalid = inputs.find(input => !input.validity.valid);
+  const invalid = (endpoints ? inputs.slice(1) : inputs).find(input => !input.validity.valid);
   if (invalid) {
     if (!report) return null;
     dimensionTab(true);
@@ -202,7 +234,108 @@ function beamParts(x,y,design,beam) {
   });
 }
 
-function footprint(x,y,source) {
+function endpointDesign(anchor,x,y,report) {
+  const design = readBeam(report,true);
+  if (!design || anchor==null) return null;
+  const dx=x-anchor%boardSize, dy=y-Math.floor(anchor/boardSize);
+  const horizontal=Math.abs(dx)>=Math.abs(dy);
+  const delta=horizontal?dx:dy;
+  if (!delta) return null;
+  return {...design,length:Math.min(boardSize,Math.abs(delta)+1),direction:horizontal?(delta>0?0:2):(delta>0?1:3)};
+}
+
+function transformed(x,y,source,operation) {
+  const pivot = cells.get(source), members = batch.has(source) ? [...batch].map(k=>cells.get(k)) :
+    pivot.beam ? groupOf(pivot) : [pivot];
+  return members.map(piece=>{
+    const dx=piece.x-pivot.x, dy=piece.y-pivot.y;
+    const p={...piece,x:x+dx,y:y+dy};
+    if (operation==='rotate') {
+      p.x=x-dy; p.y=y+dx; p.turn=(piece.turn+1)%4;
+      if (piece.beam) p.direction=(piece.direction+1)%4;
+    } else if (operation==='mirror') {
+      p.x=x-dx;
+      p.turn=((piece.shape==='one-rounded'?1:0)-piece.turn+4)%4;
+      if (piece.beam) p.direction=(6-piece.direction)%4;
+    }
+    return p;
+  });
+}
+function batchEdit(x,y,source,operation) {
+  const pieces=transformed(x,y,source,operation), next=new Map(cells);
+  const duplicate = operation==='mirror' || operation==='copy';
+  if (!duplicate) for (const key of batch) next.delete(key);
+  if (pieces.some(p=>!inBoard(p.x)||!inBoard(p.y)||next.has(cellKey(p.x,p.y)))) {
+    status.textContent='配置できる空きマスが足りません。';
+    return;
+  }
+  const ids=new Map(), keys=new Set();
+  for (const p of pieces) {
+    if (duplicate && p.beam) {
+      if (!ids.has(p.beam)) ids.set(p.beam,crypto.randomUUID());
+      p.beam=ids.get(p.beam);
+    }
+    const key=cellKey(p.x,p.y);
+    keys.add(key); next.set(key,p);
+  }
+  edit(next,cellKey(x,y),batch.size?keys:new Set(),pieces);
+  const group=groupOf(cells.get(selected));
+  if (group.length && !batch.size) { loadBeam(group); showBeamOptions(); }
+}
+function rectangle(a,b) {
+  const ax=a%boardSize, ay=Math.floor(a/boardSize), bx=b%boardSize, by=Math.floor(b/boardSize);
+  const keys=new Set();
+  for (const [key,p] of cells) {
+    if (p.x<Math.min(ax,bx)||p.x>Math.max(ax,bx)||p.y<Math.min(ay,by)||p.y>Math.max(ay,by)) continue;
+    if (p.beam) for (const member of groupOf(p)) keys.add(cellKey(member.x,member.y));
+    else keys.add(key);
+  }
+  return keys;
+}
+function usePoint(index) {
+  if (tool==='distance' && !cells.has(index)) return;
+  if (start===null) {
+    if (tool==='endpoints' && cells.has(index)) { status.textContent='配置できる空きマスが足りません。'; return; }
+    start=index;
+    status.textContent=prompts[tool][1];
+    get('distance-result').textContent='';
+  } else if (tool==='range') {
+    batch=rectangle(start,index);
+    selected=batch.values().next().value ?? null;
+    resetTool(); status.textContent='';
+  } else if (tool==='distance') {
+    const dx=index%boardSize-start%boardSize, dy=Math.floor(index/boardSize)-Math.floor(start/boardSize);
+    get('distance-result').textContent=Number((Math.hypot(dx,dy)*PITCH).toFixed(2))+' mm';
+    start=null; status.textContent=prompts.distance[0];
+  } else {
+    const design=endpointDesign(start,index%boardSize,Math.floor(index/boardSize),true);
+    if (!design) return;
+    if (placeBeam(start%boardSize,Math.floor(start/boardSize),design)) {
+      loadBeam(groupOf(cells.get(selected))); showBeamOptions();
+    }
+    return;
+  }
+  render();
+}
+function footprint(x,y,source,gestureStart) {
+  if (tool==='distance') return [];
+  if (tool==='range') {
+    const anchor=start ?? gestureStart;
+    if (anchor==null || !inBoard(x) || !inBoard(y)) return [];
+    return [...rectangle(anchor,cellKey(x,y))].map(key=>({...cells.get(key),blocked:false}));
+  }
+  if (tool==='endpoints') {
+    const anchor=start ?? gestureStart;
+    const design=endpointDesign(anchor,x,y,false);
+    if (!design) return [];
+    return beamParts(anchor%boardSize,Math.floor(anchor/boardSize),design,true).map(p=>({...p,blocked:
+      !inBoard(p.x)||!inBoard(p.y)||cells.has(cellKey(p.x,p.y))}));
+  }
+  if (tool==='mirror' || batch.has(source ?? selected)) {
+    const duplicate=tool==='mirror'||copying;
+    return transformed(x,y,source ?? selected,tool).map(p=>({...p,blocked:!inBoard(p.x)||!inBoard(p.y)||
+      (cells.has(cellKey(p.x,p.y)) && (duplicate||!batch.has(cellKey(p.x,p.y))))}));
+  }
   const part = cells.get(source ?? selected);
   let pieces, old = [];
   if (part && (source != null || copying || !activeShape)) {
@@ -252,6 +385,7 @@ function movePart(source,index) {
   const piece = cells.get(source);
   if (!piece || source === index) return;
   const x = index % boardSize, y = Math.floor(index / boardSize);
+  if (batch.has(source)) return batchEdit(x,y,source,'move');
   const group = groupOf(piece);
   if (group.length) {
     const dx = x-piece.x, dy = y-piece.y;
@@ -274,6 +408,8 @@ function movePart(source,index) {
 function selectCell(index) {
   focusCell = index;
   const x = index % boardSize, y = Math.floor(index / boardSize);
+  if (prompts[tool]) return usePoint(index);
+  if (tool==='mirror' || (copying && batch.size)) return batchEdit(x,y,selected,tool || 'copy');
   if (copying) {
     const part = cells.get(selected);
     if (cells.has(index)) {
@@ -287,6 +423,7 @@ function selectCell(index) {
   } else if (moving) {
     movePart(selected,index);
   } else if (cells.has(index)) {
+    if (!batch.has(index)) batch=new Set();
     selected = index;
     const group = groupOf(cells.get(index));
     if (group.length) loadBeam(group);
@@ -314,6 +451,7 @@ grid.addEventListener('keydown', event => {
 });
 get('change').onclick = () => edit(new Map(cells).set(selected,{...cells.get(selected),shape:activeShape}));
 get('rotate').onclick = () => {
+  if (batch.size) return batchEdit(selected%boardSize,Math.floor(selected/boardSize),selected,'rotate');
   const piece = cells.get(selected);
   const group = groupOf(piece);
   if (group.length) {
@@ -325,6 +463,7 @@ get('rotate').onclick = () => {
   edit(new Map(cells).set(selected,{...piece,turn:(piece.turn+1)%4}));
 };
 get('copy').onclick = () => {
+  resetTool();
   activeShape = null;
   moving = false;
   copying = !copying;
@@ -332,6 +471,7 @@ get('copy').onclick = () => {
   render();
 };
 get('move').onclick = () => {
+  resetTool();
   copying = false;
   activeShape = null;
   moving = !moving;
@@ -340,6 +480,7 @@ get('move').onclick = () => {
 };
 get('delete').onclick = () => {
   const next = new Map(cells);
+  for (const index of batch) next.delete(index);
   for (const part of groupOf(cells.get(selected))) next.delete(cellKey(part.x,part.y));
   next.delete(selected);
   edit(next,null);
@@ -349,8 +490,10 @@ get('line').onclick = () => edit(fromPieces(line),null);
 get('clear').onclick = () => edit(new Map(),null);
 function restoreEdit(from,to) {
   if (!from.length) return;
-  to.push({cells,selected});
-  ({cells,selected} = from.pop());
+  to.push({cells,selected,batch});
+  ({cells,selected,batch} = from.pop());
+  if (batch.size) activeShape=null;
+  resetTool();
   const group = groupOf(cells.get(selected));
   if (group.length) loadBeam(group);
   copying = false;
@@ -369,6 +512,30 @@ document.addEventListener('keydown', event => {
   event.preventDefault();
   if (!event.repeat) get(key === 'y' || event.shiftKey ? 'redo' : 'undo').click();
 });
+
+for (const name of ['endpoints','range','distance','mirror']) get(name).onclick=()=>toggleTool(name);
+get('save-project').onclick=()=>{
+  const link=document.createElement('a');
+  link.href=URL.createObjectURL(new Blob([serializeProject(cells)],{type:'application/json'}));
+  link.download='Technic-Studio-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(()=>URL.revokeObjectURL(link.href),10000);
+};
+get('open-project').onclick=()=>get('project-file').click();
+get('project-file').onchange=async event=>{
+  const input=event.target, file=input.files[0], original=cells;
+  input.value='';
+  if (!file) return;
+  try {
+    if (file.size>1024*1024) throw Error('Project too large');
+    const next=parseProject(await file.text());
+    if (original!==cells) { status.textContent='編集中のため、もう一度読み込んでください。'; return; }
+    activeShape=null;
+    edit(next,null,new Set(),[...next.values()]);
+  } catch { status.textContent='編集用ファイルを読み込めませんでした。'; }
+};
 
 function confirmSeparateParts(count,components) {
   const dialog = document.querySelector('#export-review');
@@ -425,9 +592,9 @@ download.onclick = async () => {
 render();
 
 // Keep grid editing available while the 3D renderer starts.
-import('./assembly-view.js?v=8').then(({createView}) => {
-  view = createView(document.querySelector('#maker-view'),selectCell,movePart,()=>!activeShape && !copying,footprint,()=>Boolean(activeShape || copying));
-  refreshView = () => view.update(cells,selected);
+import('./assembly-view.js?v=9').then(({createView}) => {
+  view = createView(document.querySelector('#maker-view'),selectCell,movePart,()=>!tool && !activeShape && !copying,footprint,()=>Boolean(activeShape || copying || tool==='mirror'),()=>prompts[tool] ? tool : '',()=>start);
+  refreshView = () => view.update(cells,selected,batch,start);
   refreshView();
 }).catch(() => {
   document.querySelector('#maker-view-status').textContent = '3Dビューを開始できませんでした。';

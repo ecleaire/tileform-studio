@@ -57,7 +57,7 @@ try{
       const response=await fetch(origin+'/beta/?verify='+version,{signal:AbortSignal.timeout(10000),cache:'no-store'});
       return response.ok&&(await response.text())===betaPage;
     },'published beta for '+version,180000);
-    for(const file of ['index.html','beta/assembly-view.js','beta/technic.css','beta/technic-assets.js','beta/assembly.js','beta/assembly-solid.js','beta/assets/MetaFillet.stl','typography.css','guide.html','en.html','guide.css','sitemap.xml','changelog.html','changelog.css','history-dialog.js','history-dialog.css','formats.js','app.js','core.js','settings.js','split.js','split-panel.js','split-preview.js','language.js','export-worker.js','solid.js','style.css','assets/corner.stl','assets/edge.stl','assets/center.stl','assets/v2/corner.stl','assets/v2/edge.stl','assets/v2/center.stl','assets/v3/corner.stl','assets/v3/edge.stl','assets/v3/center.stl','vendor/manifold.wasm']){
+    for(const file of ['index.html','beta/assembly-view.js','beta/technic.css','beta/technic-assets.js','beta/assembly.js','beta/project.js','beta/assembly-solid.js','beta/assets/MetaFillet.stl','typography.css','guide.html','en.html','guide.css','sitemap.xml','changelog.html','changelog.css','history-dialog.js','history-dialog.css','formats.js','app.js','core.js','settings.js','split.js','split-panel.js','split-preview.js','language.js','export-worker.js','solid.js','style.css','assets/corner.stl','assets/edge.stl','assets/center.stl','assets/v2/corner.stl','assets/v2/edge.stl','assets/v2/center.stl','assets/v3/corner.stl','assets/v3/edge.stl','assets/v3/center.stl','vendor/manifold.wasm']){
       const response=await fetch(origin+'/'+file+'?v='+version,{signal:AbortSignal.timeout(15000),cache:'no-store'});
       assert.equal(response.status,200,'published '+file);
       const digest=buffer=>createHash('sha256').update(buffer).digest('hex');
@@ -100,7 +100,7 @@ try{
   await send('Page.addScriptToEvaluateOnNewDocument',{source:`
     document.addEventListener('click',event=>{if(event.target instanceof HTMLAnchorElement && event.target.download)window.__lastFilename=event.target.download;},true);
     const createObjectURL=URL.createObjectURL.bind(URL);
-    URL.createObjectURL=blob=>{if(blob.type==='model/stl')window.__lastExport=blob;if(['model/stl','text/plain','model/gltf-binary'].includes(blob.type))window.__lastModelBlob=blob;return createObjectURL(blob);};
+    URL.createObjectURL=blob=>{if(blob.type==='application/json')window.__projectFile=blob;if(blob.type==='model/stl')window.__lastExport=blob;if(['model/stl','text/plain','model/gltf-binary'].includes(blob.type))window.__lastModelBlob=blob;return createObjectURL(blob);};
     window.__tileformScenes=[];window.__THREE_DEVTOOLS__=new EventTarget();
     window.__THREE_DEVTOOLS__.addEventListener('observe',event=>{
       if(!event.detail.isScene)return;
@@ -835,6 +835,63 @@ try{
   await poll(()=>evaluate(`performance.timeOrigin!==${betaTime} && ${betaReady}`),'beta settings reloaded');
   assert.equal(await placedShape(0),'');
   assert.equal(await placedShape(220),'square');
+  await click('#maker-clear');
+  const chooseCell=(x,y)=>click('[data-cell="'+(21*y+x)+'"]');
+  const savedParts=()=>evaluate("JSON.parse(localStorage.getItem('tileform.beta.assembly.v1')).pieces");
+  await click('[name="maker-shape"][value="beam"]');
+  await click('#maker-endpoints');
+  await click('#maker-top');
+  const beamStart=await screenPoint(5*8,-5*8), beamEnd=await screenPoint(8*8,-6*8);
+  await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[beamStart]});
+  await send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[beamEnd]});
+  await poll(()=>evaluate("document.querySelector('#maker-endpoint-count').textContent==='4 L'"),'endpoint beam snaps and previews four holes');
+  await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+  assert.deepEqual((await savedParts()).map(p=>[p.x,p.y]),[[5,5],[6,5],[7,5],[8,5]]);
+  await click('[name="maker-shape"][value="one-rounded"]');
+  await chooseCell(5,6);
+  await click('#maker-distance');
+  await chooseCell(8,5);
+  await chooseCell(5,6);
+  assert.equal(await evaluate("document.querySelector('#maker-distance-result').textContent"),'25.3 mm');
+  await click('#maker-range');
+  await click('#maker-top');
+  const corner1=await screenPoint(5*8,-5*8), corner2=await screenPoint(6*8,-6*8);
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...corner1});
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,...corner2});
+  await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...corner2});
+  assert.equal(await evaluate("document.querySelectorAll('.maker-cell[aria-pressed=true]').length"),5);
+  await click('#maker-rotate');
+  await click('#maker-move');
+  await chooseCell(8,8);
+  const moved=await savedParts();
+  assert.deepEqual(moved.map(p=>[p.x,p.y]),[[8,8],[8,9],[8,10],[8,11],[7,8]]);
+  await click('#maker-copy');
+  await chooseCell(8,8);
+  assert.deepEqual(await savedParts(),moved,'blocked group placement is atomic');
+  await chooseCell(14,11);
+  await click('#maker-mirror');
+  await chooseCell(5,13);
+  const complete=await savedParts();
+  assert.equal(complete.length,15);
+  assert.equal(new Set(complete.filter(p=>p.beam).map(p=>p.beam)).size,3);
+  assert.equal(complete.find(p=>p.x===6 && p.y===13).turn,0);
+  await click('#maker-save-project');
+  const projectText=await evaluate('window.__projectFile.text()');
+  assert.deepEqual(JSON.parse(projectText).pieces,complete);
+  await click('#maker-clear');
+  const importFile=text=>evaluate(`(()=>{
+    const files=new DataTransfer(); files.items.add(new File([${JSON.stringify(text)}],'design.json'));
+    const input=document.querySelector('#maker-project-file');input.files=files.files;
+    input.dispatchEvent(new Event('change'));
+  })()`);
+  await importFile(projectText);
+  await poll(async()=>(await savedParts()).length===15,'open saved project');
+  assert.deepEqual(await savedParts(),complete);
+  await importFile('{"format":"technic-studio","version":1,"pieces":[{}]}');
+  await poll(()=>evaluate("document.querySelector('#maker-status').textContent.includes('読み込めません')"),'invalid file rejected');
+  assert.deepEqual(await savedParts(),complete);
+  await click('#maker-undo');
+  assert.equal((await savedParts()).length,0);
   await click('#normal-link');
   await poll(()=>evaluate("Boolean(document.querySelector('#beta-link')) && !document.querySelector('#export')?.disabled"),'standard app from beta');
   assert.deepEqual(await standardSettings(),standardBeforeBeta);

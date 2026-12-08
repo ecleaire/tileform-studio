@@ -1,0 +1,38 @@
+import {boardSize,cellKey} from './assembly-solid.js?v=5';
+import {presets} from './technic-assets.js';
+
+export const directions = [[1,0],[0,1],[-1,0],[0,-1]];
+export function serializeProject(cells) {
+  return JSON.stringify({format:'technic-studio',version:1,pieces:[...cells.values()]},null,2);
+}
+
+export function parseProject(text) {
+  const doc = JSON.parse(text);
+  const invalid = () => { throw Error('Invalid Technic Studio project'); };
+  if (doc?.format!=='technic-studio' || doc.version!==1 || !Array.isArray(doc.pieces) || doc.pieces.length>boardSize**2) invalid();
+  const cells = new Map(), beams = new Map();
+  const quarter = n => Number.isInteger(n) && n>=0 && n<4;
+  for (const p of doc.pieces) {
+    if (!p || ![p.x,p.y].every(v=>Number.isInteger(v)&&v>=0&&v<boardSize) || !presets.has(p.shape) || !quarter(p.turn)) invalid();
+    const key = cellKey(p.x,p.y);
+    if (cells.has(key)) invalid();
+    const piece = {x:p.x,y:p.y,shape:p.shape,turn:p.turn};
+    if (p.beam!==undefined) {
+      if (typeof p.beam!=='string' || !p.beam.length || p.beam.length>128 || !quarter(p.direction) ||
+          !Number.isInteger(p.offset) || !Number.isFinite(p.thickness) || p.thickness<2 || p.thickness>12 ||
+          !Number.isFinite(p.diameter) || p.diameter<4 || p.diameter>5.6) invalid();
+      Object.assign(piece,{beam:p.beam,direction:p.direction,offset:p.offset,diameter:p.diameter,thickness:p.thickness});
+      if (!beams.has(p.beam)) beams.set(p.beam,[]);
+      beams.get(p.beam).push(piece);
+    }
+    cells.set(key,piece);
+  }
+  for (const group of beams.values()) {
+    group.sort((a,b)=>a.offset-b.offset);
+    const first=group[0], [dx,dy]=directions[first.direction];
+    if (group.length<2 || group.some((p,i)=>p.offset!==i || p.x!==first.x+i*dx || p.y!==first.y+i*dy ||
+      p.direction!==first.direction || p.diameter!==first.diameter || p.thickness!==first.thickness ||
+      p.shape!==(i===0 || i===group.length-1?'two-rounded':'square'))) invalid();
+  }
+  return cells;
+}

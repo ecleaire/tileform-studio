@@ -4,7 +4,7 @@ import {parseSTL, PITCH} from '../core.js?v=1.9.14';
 import {workspaceSize, boardSize, cellKey, insideCorners, pieceMesh, filletMesh, filletFile} from './assembly-solid.js?v=5';
 import {loadTechnicSTL, presets} from './technic-assets.js';
 
-export function createView(host,selectCell,movePart,canMove,footprint,isPlacing) {
+export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,pointTool,firstPoint) {
   const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   host.append(renderer.domElement);
@@ -167,6 +167,13 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing)
     const point = pointerPoint(event);
     const hit = ray.intersectObjects(model.children,false).find(hit=>hit.object.userData.cell!==undefined);
     const source = hit?.object.userData.cell ?? cellAt(point);
+    if (pointTool()) {
+      press.pick = true;
+      press.origin = pointTool()==='distance' ? source : cellAt(point);
+      canvas.setPointerCapture(event.pointerId);
+      event.stopImmediatePropagation();
+      return;
+    }
     const part = requested?.get(source);
     press.touchPlace = event.pointerType==='touch' && isPlacing() && !part;
     controls.touches.ONE = press.touchPlace ? -1 : THREE.TOUCH.ROTATE;
@@ -189,6 +196,10 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing)
   }
   canvas.addEventListener('pointermove',event=>{
     if (press?.id===event.pointerId && Math.hypot(event.clientX-press.x,event.clientY-press.y)>4) press.moved = true;
+    if (press?.pick) {
+      if (!press.multitouch) previewPoint(pointerPoint(event),press.origin);
+      return;
+    }
     if (!drag) {
       if (!press || (press.touchPlace && !press.multitouch)) previewPoint(pointerPoint(event));
       else clearGhost();
@@ -202,6 +213,22 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing)
     draw();
   });
   function finish(event) {
+    if (press?.pick && press.id===event.pointerId) {
+      const gesture=press;
+      press=null;
+      clearPreview();
+      event.stopImmediatePropagation();
+      if (event.type!=='pointerup' || gesture.multitouch || !pointTool()) return;
+      if (!gesture.moved) {
+        if (gesture.origin!==undefined) selectCell(gesture.origin);
+      } else if (pointTool()!=='distance') {
+        const destination=cellAt(pointerPoint(event));
+        if (destination===undefined || gesture.origin===undefined) return;
+        if (firstPoint()===null) selectCell(gesture.origin);
+        if (firstPoint()!==null) selectCell(destination);
+      }
+      return;
+    }
     if (!drag || drag.id!==event.pointerId) {
       if (event.type!=='pointerup' && press?.id===event.pointerId) { press = null; clearGhost(); }
       return;
@@ -235,7 +262,7 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing)
     selectCell(target);
   });
   canvas.addEventListener('pointerleave',()=>{
-    if (!press) clearGhost();
+    if (!press) clearPreview();
   });
   function resize() {
     const {clientWidth:w, clientHeight:h} = host;
@@ -271,9 +298,39 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing)
     ghost.clear();
     draw();
   }
-  function previewPoint(point) {
+  const firstMarker = new THREE.Mesh(new THREE.RingGeometry(2.4,3.1,32),new THREE.MeshBasicMaterial({
+    color:0x154e98,side:THREE.DoubleSide,depthTest:false,depthWrite:false
+  }));
+  firstMarker.visible=false;
+  firstMarker.renderOrder=3;
+  scene.add(firstMarker);
+  const marquee = new THREE.LineLoop(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0x154e98,depthTest:false}));
+  marquee.renderOrder=3;
+  marquee.visible=false;
+  scene.add(marquee);
+  function clearPreview() {
+    clearGhost();
+    nav('endpoint-count').textContent='';
+    if (marquee.visible) { marquee.visible=false; draw(); }
+  }
+  function previewCell(x,y,gestureStart) {
+    const anchor=firstPoint() ?? gestureStart;
+    marquee.visible=pointTool()==='range' && anchor!=null;
+    if (marquee.visible) {
+      const ax=anchor%boardSize, ay=Math.floor(anchor/boardSize);
+      const left=(Math.min(ax,x)-.5)*PITCH, right=(Math.max(ax,x)+.5)*PITCH;
+      const bottom=-(Math.max(ay,y)+.5)*PITCH, top=-(Math.min(ay,y)-.5)*PITCH;
+      marquee.geometry.setFromPoints([[left,top],[right,top],[right,bottom],[left,bottom]].map(([px,py])=>new THREE.Vector3(px,py,0)));
+      marquee.geometry.computeBoundingSphere();
+    }
+    const plan=footprint(x,y,undefined,gestureStart);
+    showGhost(plan);
+    nav('endpoint-count').textContent=pointTool()==='endpoints' && plan.length ? plan.length+' L' : '';
+    if (marquee.visible) draw();
+  }
+  function previewPoint(point,gestureStart) {
     if (!point || inspection.visible) return clearGhost();
-    showGhost(footprint(Math.round(point.x/PITCH),Math.round(-point.y/PITCH)));
+    previewCell(Math.round(point.x/PITCH),Math.round(-point.y/PITCH),gestureStart);
   }
   function showGhost(plan) {
     if (!plan.length || inspection.visible) return clearGhost();
@@ -379,13 +436,13 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing)
   selectionFrame.add(outline);
   selectionFrame.visible = false;
   scene.add(selectionFrame);
-  let requested, activeCell;
+  let requested, activeCell, groupSelection=new Set(), marked=null;
   function highlight(cell = activeCell) {
     const part = requested?.get(cell);
     bounds.makeEmpty();
     selectionFrame.position.set(0,0,0);
     for (const mesh of model.children) {
-      const chosen = part && (mesh.userData.cell===cell || (part.beam && mesh.userData.beam===part.beam));
+      const chosen = groupSelection.has(mesh.userData.cell) || mesh.userData.cell===marked || (part && (mesh.userData.cell===cell || (part.beam && mesh.userData.beam===part.beam)));
       mesh.material = chosen ? selectedMaterial : materials.get(mesh.userData.kind);
       if (chosen) bounds.expandByObject(mesh);
     }
@@ -409,8 +466,11 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing)
     mesh.userData = {kind,cell,beam};
     model.add(mesh);
   }
-  async function update(cells,selection) {
-    clearGhost();
+  async function update(cells,selection,group,first) {
+    groupSelection=group; marked=first;
+    firstMarker.visible=first!==null;
+    if (first!==null) firstMarker.position.set(first%boardSize*PITCH,-Math.floor(first/boardSize)*PITCH,cells.get(first)?.thickness ?? 0);
+    clearPreview();
     if (inspection.visible) endInspection();
     activeCell = selection;
     if (requested === cells) return highlight();
@@ -437,5 +497,5 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing)
       message.textContent = '3Dモデルを読み込めませんでした。';
     }
   }
-  return {update,inspect,showGhost,clearGhost};
+  return {update,inspect,previewCell,clearPreview};
 }
