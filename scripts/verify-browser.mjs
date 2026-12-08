@@ -604,18 +604,41 @@ try{
     };
   })()`);
   assert.deepEqual(beamMesh,{dimensions:[47.8,7.8,6],closed:true,euler:2-2*6});
+  const presetPreviews = new Set();
+  for (const shape of ['two-rounded','one-rounded','square']) {
+    const filename = `technic-1l-${shape}-v1.0.0.stl`;
+    await setField('beam-part',shape);
+    assert.equal(await evaluate("document.querySelector('#beam-form fieldset').disabled"),true);
+    assert.equal(await evaluate("document.querySelector('#beam-size').textContent"),'7.8 × 7.8 × 7.8 mm');
+    const preview = await poll(()=>evaluate(`(()=>{
+      const canvas = document.querySelector('#beam-preview'), context = canvas.getContext('2d');
+      return context.getImageData(300,24,1,1).data[3]>0 && context.getImageData(300,64,1,1).data[3]===0 && canvas.toDataURL();
+    })()`),`preview for ${filename}`);
+    presetPreviews.add(preview);
+    await click('#beam-export');
+    await poll(()=>evaluate(`window.__lastFilename===${JSON.stringify(filename)}`),`download for ${filename}`);
+    const hash = await evaluate(`(async()=>{
+      const digest = await crypto.subtle.digest('SHA-256',await window.__lastExport.arrayBuffer());
+      return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+    })()`);
+    assert.equal(hash,createHash('sha256').update(readFileSync(join(root,'beta/assets',filename))).digest('hex'));
+  }
+  assert.equal(presetPreviews.size,3);
   await click('#language-toggle');
   assert.equal(await evaluate("document.querySelector('#normal-link').textContent"),'Back to the standard version');
   assert.deepEqual(await standardSettings(),standardBeforeBeta);
   await click('#language-toggle');
   await reloadReady('beta settings reloaded');
   assert.deepEqual(await counts(),[['5,4',4]]);
+  assert.equal(await evaluate("document.querySelector('#beam-part').value"),'square');
+  await setField('beam-part','custom');
+  assert.equal(await evaluate("document.querySelector('#beam-form fieldset').disabled"),false);
   assert.deepEqual(await evaluate("['holes','diameter','thickness'].map(id=>document.querySelector('#beam-'+id).valueAsNumber)"),[6,5,6]);
   await click('#normal-link');
   await poll(()=>evaluate("Boolean(document.querySelector('#beta-link')) && !document.querySelector('#export')?.disabled"),'standard app from beta');
   assert.deepEqual(await standardSettings(),standardBeforeBeta);
   assert.deepEqual(await counts(),[['3,4',1],['2,4',1],['5,4',3]]);
-  console.log('Beta browser checks passed: navigation, four 5×4 pieces from 10×8, manual split and undo, isolated settings, Technic beam STL');
+  console.log('Beta browser checks passed: navigation, four 5×4 pieces from 10×8, manual split and undo, isolated settings, custom and three preset Technic STLs');
 
   await evaluate("localStorage.setItem('tileform.settings.v1','broken JSON')");
   await reloadReady('corrupt settings fallback');

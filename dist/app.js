@@ -1,7 +1,7 @@
 import './history-dialog.js?v=1.9.14';
-import {setupSplitPanel} from './split-panel.js?v=1.9.14-beta.1';
+import {setupSplitPanel} from './split-panel.js?v=1.9.14-beta.2';
 import {drawSplitPreview} from './split-preview.js?v=1.9.14';
-import {tr, setupLanguage} from './language.js?v=1.9.14-beta.1';
+import {tr, setupLanguage} from './language.js?v=1.9.14-beta.2';
 import * as THREE from 'three';
 import {OrbitControls} from './vendor/OrbitControls.js';
 import {placements,parseSTL,PITCH,HEIGHT,stepSize,maxTileSize,tileSpan} from './core.js?v=1.9.14';

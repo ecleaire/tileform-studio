@@ -6,9 +6,22 @@
   font-size: 14px;
 }
 .beam-fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
+  font-size: 14px;
+}
+.beam-fields[hidden] {
+  display: none;
+}
+.beam-part {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 8px;
   font-size: 14px;
 }
 .beam-fields label {
@@ -16,7 +29,7 @@
   align-content: start;
   gap: 3px;
 }
-.beam-fields input {
+.beam-fields input, .beam-part select {
   width: 100%;
   min-width: 0;
   padding: 5px;
