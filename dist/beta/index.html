@@ -103,6 +103,8 @@
         <div class="maker-actions">
           <button type="button" id="maker-move" aria-pressed="false">移動</button>
           <button type="button" id="maker-rotate">90°回転</button>
+          <button type="button" id="maker-raise">1段上へ</button>
+          <button type="button" id="maker-lower">1段下へ</button>
           <button type="button" id="maker-change">形状変更</button>
           <button type="button" id="maker-copy" title="Ctrl+D / ⌘D" aria-pressed="false">複製</button>
           <button type="button" id="maker-mirror" aria-pressed="false">左右反転して複製</button>
@@ -146,6 +148,7 @@
   <p>始点と終点を指定すると、縦・横の近い方向にビームが揃います。穴中心間距離は2つの穴を順に選んで測ります。</p>
   <p>範囲選択は対角の2点を指定します。3Dビューではドラッグでも囲めます。ビームの一部を囲むとビーム全体を選択します。</p>
   <p>選択したパーツの ↻ X・↻ Y を押すと90°回転します。ドラッグして角度を選ぶこともできます。ビームの穴は配置位置を保って向きを変えます。</p>
+  <p>選択したパーツは「1段上へ」「1段下へ」で同じ位置の隣の段に移せます。範囲選択するとまとめて移動できます。</p>
   <p>Zで作業面を切り替えます。範囲選択後、Ctrl+Cでコピー、Ctrl+Vで貼り付け、Ctrl+Dで複製できます。Macでは⌘を使います。</p>
   <h3>3Dビュー</h3>
   <p>キューブの面で視点を選び、⌂でホーム視点、⛶でパーツ全体を表示します。◈で平行投影と透視投影を切り替えます。</p>
@@ -156,13 +159,13 @@
 </dialog>
 <script type="module">
 import {browserSettings} from './settings.js?v=1.9.14-beta.1';
-import {setupLanguage} from './language.js?v=1.9.14-beta.17';
+import {setupLanguage} from './language.js?v=1.9.14-beta.18';
 setupLanguage(() => {}, browserSettings(true));
 const help = document.querySelector('#beta-help');
 const helpButton = document.querySelector('#help-open');
 helpButton.onclick = () => help.showModal();
 help.onclose = () => helpButton.focus();
 </script>
-<script type="module" src="./beta/assembly.js?v=16"></script>
+<script type="module" src="./beta/assembly.js?v=17"></script>
 </body>
 </html>

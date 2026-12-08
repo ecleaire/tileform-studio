@@ -1,6 +1,6 @@
 import {browserSettings} from '../settings.js?v=1.9.14-beta.1';
 import {loadTechnicSTL, presets, modelFile, boreDiameter, holeAxis, withHoleAxis, rollPart} from './technic-assets.js?v=3';
-import {boardSize, buildAssembly, cellKey, voxelKey, splitLayers, levelHeights, filletFile, insideCorners} from './assembly-solid.js?v=7';
+import {boardSize, workspaceSize, buildAssembly, cellKey, voxelKey, splitLayers, levelHeights, filletFile, insideCorners} from './assembly-solid.js?v=7';
 
 import {directions as steps,parseProject,serializeProject} from './project.js?v=3';
 import {PITCH} from '../core.js?v=1.9.14';
@@ -107,7 +107,7 @@ function render() {
   for (const option of levelInput.options) {
     const h=heights[Number(option.value)], label=Number(h.toFixed(2))+' mm';
     if (option.text!==label) option.text=label;
-    option.disabled=h>=175;
+    option.disabled=h>=workspaceSize;
   }
   levelInput.value=level;
   get('clipboard-copy').disabled=!cells.has(selected);
@@ -120,6 +120,8 @@ function render() {
   get('mode').textContent = ({range:'範囲選択',endpoints:'始点・終点で配置',distance:'穴中心間距離',mirror:'左右反転して複製',paste:'貼り付け'})[tool] || (copying ? '複製モード' : activeShape ? '追加モード' : '移動モード');
   showBeamOptions();
   const members = boreSelection();
+  get('raise').disabled=!members.length || level+1>=boardSize || heights[level+1]>=workspaceSize;
+  get('lower').disabled=!members.length || level===0;
   document.querySelector('.part-tools').hidden=!members.length;
   const objects=new Set(members.map(part=>part.beam ?? part));
   get('selection-name').textContent=objects.size>1 ? objects.size+'個を選択' :
@@ -187,7 +189,7 @@ function orientConnections(layout, previous) {
 function edit(next, nextSelection = selected, nextBatch = new Set(), preserve = [], replacement=null) {
   if (checkingSupport) return false;
   const copiedPart = copying && next.get(nextSelection);
-  orientConnections(next,cells);
+  if (!replacement) orientConnections(next,cells);
   if (copiedPart) next.set(nextSelection,copiedPart);
   for (const part of preserve) next.set(cellKey(part.x,part.y),part);
   let updated=replacement;
@@ -491,6 +493,27 @@ beamInput('apply').onclick = ()=>{
   const design=readBeam();
   if (design) placeBeam(group[0].x,group[0].y,{...design,axis:holeAxis(group[0])},group);
 };
+
+function moveToAdjacentLevel(step) {
+  const target=level+step;
+  const parts=boreSelection();
+  if (!parts.length || checkingSupport || !inBoard(target)) return;
+  if (parts.some(p=>assembly.has(voxelKey(p.x,p.y,target)))) {
+    status.textContent='移動先の段にパーツがあります。';
+    return;
+  }
+  const updated=new Map(assembly);
+  for (const part of parts) {
+    updated.delete(voxelKey(part.x,part.y,level));
+    const moved={...part,z:target};
+    if (!target) delete moved.z;
+    updated.set(voxelKey(part.x,part.y,target),moved);
+  }
+  const targetLayer=splitLayers(updated).get(target);
+  edit(targetLayer,selected,batch,[],updated);
+}
+get('raise').onclick=()=>moveToAdjacentLevel(1);
+get('lower').onclick=()=>moveToAdjacentLevel(-1);
 
 function movePart(source,index) {
   const piece = cells.get(source);
