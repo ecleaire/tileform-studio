@@ -573,6 +573,40 @@ try{
   assert.equal(await evaluate("document.querySelector('#length-panel').checkVisibility() && document.querySelector('#beam-advanced').open && document.activeElement.id==='beam-diameter'"),true);
   await setField('beam-diameter','5');
   await setField('beam-thickness','6');
+  const cameraState = () => evaluate(`(()=>{
+    const scene=window.__tileformScenes.find(s=>s.getObjectByName('technic-assembly'));
+    const c=scene.children.find(obj=>obj.isCamera);
+    return {type:c.type,zoom:c.zoom,span:c.top-c.bottom,position:c.position.toArray(),cube:document.querySelector('#view-cube').style.transform};
+  })()`);
+  await click('#maker-iso');
+  const homeCamera = await cameraState();
+  const cubePoint = await evaluate(`(()=>{
+    const face=document.querySelector('#maker-front');
+    face.scrollIntoView({block:'center'});
+    const box=face.getBoundingClientRect();
+    return {x:box.left+box.width/2,y:box.top+box.height/2};
+  })()`);
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...cubePoint});
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,x:cubePoint.x+18,y:cubePoint.y+8});
+  await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,x:cubePoint.x+18,y:cubePoint.y+8});
+  assert.notDeepEqual((await cameraState()).position,homeCamera.position);
+  await click('#maker-front');
+  assert.notEqual((await cameraState()).cube,homeCamera.cube);
+  await click('#maker-zoom-in');
+  assert.ok((await cameraState()).zoom>homeCamera.zoom);
+  await click('#maker-zoom-out');
+  assert.equal((await cameraState()).zoom,homeCamera.zoom);
+  await click('#maker-fit');
+  assert.equal((await cameraState()).span,homeCamera.span);
+  await click('#maker-projection');
+  assert.equal((await cameraState()).type,'PerspectiveCamera');
+  const perspectivePosition = (await cameraState()).position;
+  await click('#maker-zoom-in');
+  assert.notDeepEqual((await cameraState()).position,perspectivePosition);
+  await click('#maker-projection');
+  assert.equal((await cameraState()).type,'OrthographicCamera');
+  await click('#maker-iso');
+  assert.equal((await cameraState()).span,homeCamera.span);
   await click('#maker-top');
   const screenPoint = (x,y) => evaluate(`(async()=>{
     const canvas=document.querySelector('#maker-view canvas');
@@ -594,6 +628,11 @@ try{
   assert.equal(await evaluate("document.querySelector('#maker-mode').textContent"),'移動モード');
   await click('[data-cell="0"]');
   assert.equal(await evaluate("document.querySelector('[data-cell=\"0\"] .maker-piece').hidden"),true);
+  await poll(()=>evaluate("window.__tileformScenes.find(s=>s.getObjectByName('technic-assembly')).getObjectByName('technic-assembly').children.length===6"),'beam ready to frame');
+  await click('#maker-fit');
+  assert.ok((await cameraState()).span<homeCamera.span);
+  await click('#maker-iso');
+  await click('#maker-top');
   // Grab the second hole and move the entire beam two rows.
   const grab = await screenPoint(16,-24), drop = await screenPoint(16,-40);
   await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...grab});

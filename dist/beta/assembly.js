@@ -357,7 +357,7 @@ download.onclick = async () => {
 render();
 
 // Keep grid editing available while the 3D renderer starts.
-import('./assembly-view.js?v=4').then(({createView}) => {
+import('./assembly-view.js?v=5').then(({createView}) => {
   const update = createView(document.querySelector('#maker-view'),selectCell,movePart,()=>!activeShape);
   refreshView = () => update(cells,selected);
   refreshView();

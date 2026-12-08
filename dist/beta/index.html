@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>テクニックパーツ設計 | Tileform Studio Beta</title>
   <meta name="description" content="テクニック用ビームを設計し、1Lパーツを組み立ててSTLで書き出せます。">
-  <link rel="stylesheet" href="./beta/technic.css?v=11">
+  <link rel="stylesheet" href="./beta/technic.css?v=12">
   <script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script>
 </head>
 <body class="technic-site">
@@ -29,8 +29,27 @@
   <div class="assembly-editor">
     <figure class="assembly-view">
       <figcaption><span id="maker-mode" role="status">移動モード</span> · 3Dビュー</figcaption>
-      <div id="maker-view"></div>
-      <div class="camera-tools"><button type="button" id="maker-volume">175 × 175 × 175 mm</button><button type="button" id="maker-iso">斜めから</button><button type="button" id="maker-top">真上から</button></div>
+      <div class="view-stage">
+        <div id="maker-view"></div>
+        <div class="view-navigation">
+          <div class="cube-space"><div id="view-cube">
+                <button type="button" id="maker-right" data-face="right" title="右から" aria-label="右から">右</button>
+                <button type="button" id="maker-left" data-face="left" title="左から" aria-label="左から">左</button>
+                <button type="button" id="maker-top" data-face="top" title="真上から" aria-label="真上から">上</button>
+                <button type="button" id="maker-bottom" data-face="bottom" title="下から" aria-label="下から">下</button>
+                <button type="button" id="maker-front" data-face="front" title="前から" aria-label="前から">前</button>
+                <button type="button" id="maker-back" data-face="back" title="後ろから" aria-label="後ろから">後</button>
+          </div></div>
+          <div class="view-buttons">
+            <button type="button" id="maker-iso" aria-label="ホーム視点" title="ホーム視点">⌂</button>
+            <button type="button" id="maker-fit" aria-label="全体を表示" title="全体を表示">⛶</button>
+            <button type="button" id="maker-zoom-in" aria-label="拡大" title="拡大">＋</button>
+            <button type="button" id="maker-zoom-out" aria-label="縮小" title="縮小">−</button>
+            <button type="button" id="maker-projection" aria-label="透視投影" title="透視投影" aria-pressed="false">◈</button>
+          </div>
+        </div>
+      </div>
+      <div class="camera-tools"><button type="button" id="maker-volume">175 × 175 × 175 mm</button></div>
       <p role="status" id="maker-view-status"></p>
     </figure>
     <div class="tool-controls maker-inspector">
@@ -90,6 +109,7 @@
   <p>移動モードではパーツをドラッグして置き直せます。</p>
   <p>Ctrl（Macでは⌘）+ Z で1手戻し、Shift を加えるとやり直せます。</p>
   <h3>3Dビュー</h3>
+  <p>キューブの面で視点を選び、⌂でホーム視点、⛶でパーツ全体を表示します。◈で平行投影と透視投影を切り替えます。</p>
   <p>背景をドラッグして回転し、スクロールで拡大・縮小します。</p>
   <h3>直線ビーム</h3>
   <p>長さは穴数で指定します。穴径と厚さは「詳細設定」で変更できます。</p>
@@ -97,13 +117,13 @@
 </dialog>
 <script type="module">
 import {browserSettings} from './settings.js?v=1.9.14-beta.1';
-import {setupLanguage} from './language.js?v=1.9.14-beta.11';
+import {setupLanguage} from './language.js?v=1.9.14-beta.12';
 setupLanguage(() => {}, browserSettings(true));
 const help = document.querySelector('#beta-help');
 const helpButton = document.querySelector('#help-open');
 helpButton.onclick = () => help.showModal();
 help.onclose = () => helpButton.focus();
 </script>
-<script type="module" src="./beta/assembly.js?v=7"></script>
+<script type="module" src="./beta/assembly.js?v=8"></script>
 </body>
 </html>

@@ -17,14 +17,28 @@ export function createView(host,selectCell,movePart,canMove) {
   const light = new THREE.DirectionalLight(0xffffff, 2.5);
   light.position.set(-40,-35,75);
   scene.add(light);
-  const camera = new THREE.OrthographicCamera(-1,1,1,-1,.1,600);
+  const ortho = new THREE.OrthographicCamera(-1,1,1,-1,.1,3000);
+  const perspective = new THREE.PerspectiveCamera(45,1,.1,3000);
+  perspective.up.set(0,0,1);
+  let camera = ortho;
   camera.up.set(0,0,1);
   camera.position.set(45,-70,85);
   const controls = new OrbitControls(camera,renderer.domElement);
   controls.enablePan = false;
   controls.minZoom = .35;
   controls.maxZoom = 5;
-  const draw = () => renderer.render(scene,camera);
+  controls.minDistance = 8;
+  controls.maxDistance = 1200;
+  const cube = document.querySelector('#view-cube');
+  // CSS uses Y down. The cube's local right, down and front are world +X, -Z and -Y.
+  const cubeBasis = new THREE.Matrix4().makeBasis(new THREE.Vector3(1,0,0),new THREE.Vector3(0,0,-1),new THREE.Vector3(0,-1,0));
+  const cssAxes = new THREE.Matrix4().makeScale(1,-1,1);
+  const cubeRotation = new THREE.Matrix4();
+  const draw = () => {
+    renderer.render(scene,camera);
+    cubeRotation.extractRotation(camera.matrixWorldInverse).multiply(cubeBasis).premultiply(cssAxes);
+    cube.style.transform = 'matrix3d('+cubeRotation.elements.join(',')+')';
+  };
   controls.addEventListener('change',draw);
   const span = boardSize * PITCH;
   const center = (span-PITCH)/2;
@@ -38,26 +52,88 @@ export function createView(host,selectCell,movePart,canMove) {
   frame.position.set(center,-center,workspaceSize/2);
   scene.add(frame);
   let radius = span * .68;
-  document.querySelector('#maker-volume').onclick = () => {
-    controls.target.copy(frame.position);
-    camera.position.copy(frame.position).add(new THREE.Vector3(160,-230,170));
-    radius = workspaceSize * .91;
+  const nav = name => document.querySelector('#maker-'+name);
+  const homeDirection = new THREE.Vector3(34,-75,100).normalize();
+  const direction = () => camera.position.clone().sub(controls.target).normalize();
+  const aspectRatio = () => host.clientWidth / (host.clientHeight || 1) || 1;
+  const slope = Math.tan(THREE.MathUtils.degToRad(perspective.fov/2));
+  function frameView(target,axis,halfSize) {
+    radius = halfSize;
     camera.zoom = 1;
+    controls.target.copy(target);
+    const height = radius / Math.min(1,aspectRatio());
+    camera.position.copy(target).addScaledVector(axis,camera.isPerspectiveCamera ? height/slope : 300);
+    controls.update();
     resize();
+  }
+  const home = () => frameView(new THREE.Vector3(center,-center,0),homeDirection,span*.68);
+  nav('iso').onclick = home;
+  nav('volume').onclick = () => frameView(frame.position,homeDirection,workspaceSize*.95);
+  const axes = {front:[0,-1,0],back:[0,1,0],right:[1,0,0],left:[-1,0,0],top:[0,-.000001,1],bottom:[0,-.000001,-1]};
+  for (const [name,axis] of Object.entries(axes)) nav(name).onclick = () => {
+    const distance = camera.position.distanceTo(controls.target);
+    camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(...axis).normalize(),distance);
     controls.update();
   };
-  function setView(top) {
-    radius = span * .68;
-    controls.target.set(center,-center,0);
-    camera.position.copy(controls.target).add(top ? new THREE.Vector3(0,-.001,120) : new THREE.Vector3(34,-75,100));
-    camera.zoom = 1;
-    resize();
+  // Keep taps on faces native. Capture only after a drag, on the face that received the press.
+  let cubeGesture;
+  let suppressFaceClick = false;
+  cube.addEventListener('pointerdown',event => {
+    if (!event.isPrimary || event.button !== 0) return;
+    suppressFaceClick = false;
+    cubeGesture = {id:event.pointerId,x:event.clientX,y:event.clientY,
+      theta:controls.getAzimuthalAngle(),phi:controls.getPolarAngle(),distance:camera.position.distanceTo(controls.target)};
+    event.target.setPointerCapture(event.pointerId);
+  });
+  cube.addEventListener('pointermove',event => {
+    if (cubeGesture?.id !== event.pointerId) return;
+    const dx = event.clientX-cubeGesture.x, dy = event.clientY-cubeGesture.y;
+    if (!suppressFaceClick && Math.hypot(dx,dy)<4) return;
+    suppressFaceClick = true;
+    const theta = cubeGesture.theta-dx*.018;
+    const phi = THREE.MathUtils.clamp(cubeGesture.phi-dy*.018,.00001,Math.PI-.00001);
+    const axis = new THREE.Vector3(Math.sin(phi)*Math.sin(theta),-Math.sin(phi)*Math.cos(theta),Math.cos(phi));
+    camera.position.copy(controls.target).addScaledVector(axis,cubeGesture.distance);
     controls.update();
-    draw();
+  });
+  const endCubeGesture = event => {
+    if (cubeGesture?.id === event.pointerId) cubeGesture = null;
+  };
+  cube.addEventListener('pointerup',endCubeGesture);
+  cube.addEventListener('lostpointercapture',endCubeGesture);
+  cube.addEventListener('click',event => {
+    if (suppressFaceClick && event.detail) event.stopImmediatePropagation();
+  },true);
+  nav('fit').onclick = () => {
+    const box = new THREE.Box3().setFromObject(model);
+    if (box.isEmpty()) return home();
+    const sphere = box.getBoundingSphere(new THREE.Sphere());
+    frameView(sphere.center,direction(),Math.max(8,sphere.radius*1.25));
+  };
+  function zoom(factor) {
+    if (camera.isPerspectiveCamera) {
+      const distance = THREE.MathUtils.clamp(camera.position.distanceTo(controls.target)/factor,controls.minDistance,controls.maxDistance);
+      const axis = direction();
+      camera.position.copy(controls.target).addScaledVector(axis,distance);
+    } else {
+      camera.zoom = THREE.MathUtils.clamp(camera.zoom*factor,controls.minZoom,controls.maxZoom);
+    }
+    controls.update();
+    resize();
   }
-  document.querySelector('#maker-top').onclick = () => setView(true);
-  document.querySelector('#maker-iso').onclick = () => setView(false);
-  setView(false);
+  nav('zoom-in').onclick = () => zoom(1.25);
+  nav('zoom-out').onclick = () => zoom(.8);
+  nav('projection').onclick = () => {
+    const axis = direction();
+    const height = camera.isPerspectiveCamera ? camera.position.distanceTo(controls.target)*slope : ortho.top/ortho.zoom;
+    scene.remove(camera);
+    camera = camera === ortho ? perspective : ortho;
+    scene.add(camera);
+    controls.object = camera;
+    nav('projection').setAttribute('aria-pressed',String(camera.isPerspectiveCamera));
+    frameView(controls.target,axis,height*Math.min(1,aspectRatio()));
+  };
+  home();
   const ray = new THREE.Raycaster();
   const plane = new THREE.Plane(new THREE.Vector3(0,0,1),0);
   const canvas = renderer.domElement;
@@ -129,10 +205,13 @@ export function createView(host,selectCell,movePart,canMove) {
     if (!w || !h) return;
     renderer.setSize(w,h,false);
     const aspect = w/h;
-    camera.top = radius / Math.min(1,aspect);
-    camera.bottom = -camera.top;
-    camera.right = camera.top * aspect;
-    camera.left = -camera.right;
+    if (camera.isPerspectiveCamera) camera.aspect = aspect;
+    else {
+      camera.top = radius / Math.min(1,aspect);
+      camera.bottom = -camera.top;
+      camera.right = camera.top * aspect;
+      camera.left = -camera.right;
+    }
     camera.updateProjectionMatrix();
     draw();
   }
