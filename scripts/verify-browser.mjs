@@ -580,7 +580,7 @@ try{
   })()`);
   await click('#maker-iso');
   const homeCamera = await cameraState();
-  await evaluate("document.querySelector('.cube-space').scrollIntoView({block:'center',behavior:'instant'})");
+  await evaluate("document.activeElement.blur(); document.querySelector('.cube-space').scrollIntoView({block:'center',behavior:'instant'}); new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))");
   const cubePoint = await poll(()=>evaluate(`(()=>{
     const box=document.querySelector('.cube-space').getBoundingClientRect();
     const x=box.left+box.width/2, y=box.top+box.height/2;
@@ -894,6 +894,7 @@ try{
   assert.equal((await savedParts()).length,0);
   await click('#normal-link');
   await poll(()=>evaluate("Boolean(document.querySelector('#beta-link')) && !document.querySelector('#export')?.disabled"),'standard app from beta');
+  await poll(async()=>(await counts()).length>0,'standard split list restored after navigation');
   assert.deepEqual(await standardSettings(),standardBeforeBeta);
   assert.deepEqual(await counts(),[['3,4',1],['2,4',1],['5,4',3]]);
   console.log('Beta browser checks passed: Technic-only workspace, navigation, isolated settings, custom and preset Technic STLs, assembly editing and automatic inside fillets');
