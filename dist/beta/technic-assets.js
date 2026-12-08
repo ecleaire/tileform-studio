@@ -20,7 +20,12 @@ export function holeAxis(piece) {
 }
 export function withHoleAxis(piece,axis) {
   const bore=axis==='vertical'?'vertical':'horizontal';
-  if (piece.pose && holeAxis(piece)===axis) return piece;
+  if (piece.pose) {
+    const current=holeAxis(piece);
+    if(current===axis) return piece;
+    const around=['x','y','vertical'].find(value=>value!==current && value!==axis);
+    return rollPart(piece,around==='vertical'?'z':around,1);
+  }
   const next={...piece,bore};
   delete next.pose;
   delete next.axis;

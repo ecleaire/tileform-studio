@@ -1,5 +1,5 @@
 import {binarySTL, indexedMesh, parseSTL, PITCH} from '../core.js?v=1.9.14';
-import {partWidth, modelFile, holeAxis} from './technic-assets.js?v=3';
+import {partWidth, modelFile, holeAxis} from './technic-assets.js?v=4';
 
 export const workspaceSize = 175;
 export const boardSize = Math.floor(workspaceSize / PITCH);
@@ -15,7 +15,10 @@ export function splitLayers(cells) {
   }
   return layers;
 }
-export const partHeight=p=>p.bore==='horizontal'?partWidth:p.thickness ?? partWidth;
+export const partHeight=p=>p.bore==='horizontal' ? partWidth :
+  p.profileEnds ? p.profileEnds[0]+p.profileEnds[1] : p.profileDepth ?? p.thickness ?? partWidth;
+export const holeCenterHeight=p=>p.profileEnds && p.bore!=='horizontal' ?
+  p.profileEnds[p.pose[2]>0?0:1] : partHeight(p)/2;
 export function levelHeights(assembly) {
   const heights=[], offsets=[0];
   for (const p of assembly.values()) heights[p.z??0]=Math.max(heights[p.z??0]??0,partHeight(p));
@@ -81,11 +84,13 @@ export function pieceMesh(piece, cells, sources, assembly, offsets) {
     let dx, dy, z;
     if (piece.pose) {
       const up=positions[i+2]-size[2]/2;
-      const local=horizontal ? [px,up,-py] : [px,py,up];
+      const axial=horizontal ? -py : up;
+      const depth=piece.profileEnds ? 2*piece.profileEnds[axial<0?0:1] : piece.profileDepth ?? partWidth;
+      const local=horizontal ? [px,up,axial*depth/partWidth] : [px,py,axial*depth/partWidth];
       const world=[0,0,0];
       for (let k=0;k<3;k++) world[Math.abs(piece.pose[k])-1]=Math.sign(piece.pose[k])*local[k];
       [dx,dy]=world;
-      z=world[2]+partWidth/2;
+      z=world[2]+holeCenterHeight(piece);
     } else if (horizontal) {
       // The supplied side model is bored along Y. Turn beam ends within the XZ
       // profile so their rounded ends face out and all holes stay parallel.
@@ -150,10 +155,10 @@ export async function buildAssembly(cells, buffers, checkSupport=false) {
       const componentCount = solids.length;
       let components;
       try {
-        if (checkSupport) return solids.every(solid=>{
-          const box=solid.boundingBox();
-          return box.min[2]<.001 && box.max[2]<=workspaceSize+.001;
-        });
+        if (checkSupport) {
+          const invalid=solids.map(solid=>solid.boundingBox()).filter(box=>box.min[2]>=.001 || box.max[2]>workspaceSize+.001);
+          return checkSupport==='bounds' ? invalid : !invalid.length;
+        }
         if (componentCount > 1) components = solids.map(solid => {
           const mesh = solid.getMesh();
           return {vertices:mesh.vertProperties.slice(), triangles:mesh.triVerts.slice()};

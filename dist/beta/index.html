@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>テクニックパーツ設計 | Tileform Studio Beta</title>
   <meta name="description" content="テクニック用ビームを設計し、1Lパーツを組み立ててSTLで書き出せます。">
-  <link rel="stylesheet" href="./beta/technic.css?v=18">
+  <link rel="stylesheet" href="./beta/technic.css?v=19">
   <script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script>
 </head>
 <body class="technic-site">
@@ -42,11 +42,14 @@
       <figcaption><span id="maker-mode" role="status">移動モード</span></figcaption>
       <div class="view-stage">
         <div id="maker-view"></div>
+        <div class="beam-grips" hidden><button type="button" aria-label="始端を伸縮">↔</button><button type="button" aria-label="終端を伸縮">↔</button></div>
+        <canvas id="touch-loupe" width="104" height="104" aria-hidden="true" hidden></canvas>
         <div class="rotation-tools" hidden>
           <canvas hidden aria-hidden="true"></canvas>
           <button type="button" data-axis="x" aria-label="X軸回転" title="X軸回転">↻ X</button>
           <button type="button" data-axis="y" aria-label="Y軸回転" title="Y軸回転">↻ Y</button>
         </div>
+        <button type="button" id="maker-recover" hidden>全消去を取り消す ↩</button>
         <p id="maker-status" role="status"></p>
         <div class="view-navigation">
           <div class="cube-space"><div id="view-cube">
@@ -66,15 +69,16 @@
           </div>
         </div>
       </div>
-      <div class="camera-tools"><button type="button" id="maker-volume">175 × 175 × 175 mm</button>
+      <div class="camera-tools"><button type="button" id="maker-panel" aria-controls="part-inspector" aria-expanded="true">編集パネル</button><button type="button" id="maker-volume">175 × 175 × 175 mm</button>
         <button type="button" id="maker-measure" aria-pressed="false" aria-controls="maker-dimensions">寸法</button>
         <button type="button" id="maker-distance" aria-pressed="false">穴中心間距離</button><output id="maker-distance-result"></output>
+        <button type="button" id="maker-next-component" hidden>次の未接続部分へ</button>
         <button type="button" id="maker-end-inspection" hidden>色分けを終了</button>
       </div>
       <div id="maker-dimensions" hidden><span>全体（幅 × 奥行 × 高さ）</span> <output id="maker-size"></output><br><span>選択パーツ（長さ）</span> <output id="maker-part-length"></output></div>
       <p role="status" id="maker-view-status"></p>
     </figure>
-    <div class="tool-controls maker-inspector">
+    <div id="part-inspector" class="tool-controls maker-inspector">
       <fieldset class="shape-palette"><legend>追加する形状</legend>
         <button type="button" name="maker-shape" value="square" aria-pressed="false"><span class="shape-icon maker-piece" data-shape="square" aria-hidden="true"></span><span>1L 角型</span></button>
         <button type="button" name="maker-shape" value="one-rounded" aria-pressed="false"><span class="shape-icon maker-piece" data-shape="one-rounded" aria-hidden="true"></span><span>1L 片端丸型</span></button>
@@ -93,6 +97,7 @@
           </div></details>
         </div>
         <div id="direction-panel" role="tabpanel" aria-labelledby="direction-tab" hidden><select id="beam-direction" aria-label="配置方向"><option value="0">右へ</option><option value="1">下へ</option><option value="2">左へ</option><option value="3">上へ</option></select></div>
+        <button type="button" id="maker-stand" hidden>ビームを立てる</button>
         <button type="button" id="maker-endpoints" aria-pressed="false">始点・終点で配置</button> <output id="maker-endpoint-count"></output><p id="beam-length"></p><button id="beam-apply" type="button" hidden>選択したビームに適用</button>
       </div>
       <fieldset class="part-tools">
@@ -101,6 +106,7 @@
           <option value="" hidden disabled>複数の向き</option><option value="vertical">上向き（5.0 mm）</option><option value="x">X方向（4.9 mm）</option><option value="y">Y方向（4.9 mm）</option>
         </select></label></div>
         <div class="maker-actions">
+          <button type="button" id="maker-focus">選択を拡大</button>
           <button type="button" id="maker-move" aria-pressed="false">移動</button>
           <button type="button" id="maker-rotate">90°回転</button>
           <button type="button" id="maker-raise">1段上へ</button>
@@ -110,11 +116,37 @@
           <button type="button" id="maker-mirror" aria-pressed="false">左右反転して複製</button>
           <button type="button" id="maker-delete">削除</button>
         </div>
+        <details class="precision-tools"><summary>整列・連続複製</summary>
+          <label>合わせる軸 <select id="maker-align-axis"><option>X</option><option>Y</option><option>Z</option></select></label>
+          <button type="button" id="maker-align" aria-pressed="false">基準の穴を選ぶ</button>
+          <label>複製数 <input type="number" min="1" max="20" value="2" id="maker-repeat-count"></label>
+          <label>間隔（マス） <input type="number" min="1" max="20" value="1" id="maker-repeat-gap"></label>
+          <label>複製方向 <select id="maker-repeat-axis"><option>X</option><option>Y</option><option>Z</option></select></label>
+          <button type="button" id="maker-repeat">連続複製</button>
+        </details>
       </fieldset>
+      <button type="button" id="maker-multi" aria-pressed="false">複数選択</button>
+      <details class="display-options"><summary>表示設定</summary>
+        <label><input type="checkbox" id="maker-isolate">他の段を半透明にする</label>
+        <label><input type="checkbox" id="maker-axes">選択した穴の中心線</label>
+      </details>
+      <details class="library-tools"><summary>登録した組み合わせ</summary>
+        <label>組み合わせ名 <input id="maker-template-name" maxlength="80"></label>
+        <button type="button" id="maker-template-save">選択を登録</button>
+        <select id="maker-template-list" aria-label="登録した組み合わせ"></select>
+        <button type="button" id="maker-template-open">配置する</button>
+      </details>
       <details class="plan-view"><summary>平面図</summary><div id="maker-grid" role="group" aria-label="テクニックパーツの配置"></div></details>
       <details class="project-options"><summary>編集用ファイル</summary>
         <div class="maker-actions"><button type="button" id="maker-save-project">保存</button><button type="button" id="maker-open-project">読み込む</button></div>
+        <label>設計名 <input id="maker-design-name" maxlength="80"></label>
+        <button type="button" id="maker-design-save">端末に保存</button>
+        <select id="maker-design-list" aria-label="保存した設計"></select>
+        <button type="button" id="maker-design-open">設計を開く</button>
         <input type="file" id="maker-project-file" accept=".json,application/json" hidden>
+      </details>
+      <details class="fit-options"><summary>穴のはめ合いテスト</summary>
+        <button type="button" id="maker-calibration">穴径テストピースSTL</button>
       </details>
       <details class="layout-options"><summary>配置例・全消去</summary>
         <div class="maker-actions">
@@ -147,9 +179,14 @@
   <p>複製を選び、コピー先を押してください。もう一度「複製」を押すとキャンセルできます。</p>
   <p>始点と終点を指定すると、縦・横の近い方向にビームが揃います。穴中心間距離は2つの穴を順に選んで測ります。</p>
   <p>範囲選択は対角の2点を指定します。3Dビューではドラッグでも囲めます。ビームの一部を囲むとビーム全体を選択します。</p>
-  <p>選択したパーツの ↻ X・↻ Y を押すと90°回転します。ドラッグして角度を選ぶこともできます。ビームの穴は配置位置を保って向きを変えます。</p>
+  <p>選択したパーツの ↻ X・↻ Y を押すと90°回転します。ドラッグして角度を選ぶこともできます。ビームの長手方向に直交する軸で90°回すと、端を支点に立ち上がります。</p>
   <p>選択したパーツは「1段上へ」「1段下へ」で同じ位置の隣の段に移せます。範囲選択するとまとめて移動できます。</p>
   <p>Zで作業面を切り替えます。範囲選択後、Ctrl+Cでコピー、Ctrl+Vで貼り付け、Ctrl+Dで複製できます。Macでは⌘を使います。</p>
+  <h3>組み立てと調整</h3>
+  <p>形状を選ぶと空いている接続面に色が付きます。上面を押すと積み重なり、側面を押すと隣に追加されます。タッチで空きマスからドラッグすると指のそばに拡大図が表示されます。</p>
+  <p>選択・移動では矢印キーで1マスずつ移動できます。複数選択ではパーツをタップして追加・解除します。ビーム両端の ↔ をドラッグすると、反対側を固定して長さを変えられます。</p>
+  <p>整列は移したい穴を選び、合わせる軸と基準の穴を指定します。連続複製の間隔は元の位置からのマス数です。</p>
+  <p>よく使う選択範囲は「登録した組み合わせ」に、設計全体は「編集用ファイル」に名前を付けて保存できます。このブラウザで再利用できます。</p>
   <h3>3Dビュー</h3>
   <p>キューブの面で視点を選び、⌂でホーム視点、⛶でパーツ全体を表示します。◈で平行投影と透視投影を切り替えます。</p>
   <p>背景をドラッグして回転し、スクロールで拡大・縮小します。</p>
@@ -159,13 +196,13 @@
 </dialog>
 <script type="module">
 import {browserSettings} from './settings.js?v=1.9.14-beta.1';
-import {setupLanguage} from './language.js?v=1.9.14-beta.18';
+import {setupLanguage} from './language.js?v=1.9.14-beta.19';
 setupLanguage(() => {}, browserSettings(true));
 const help = document.querySelector('#beta-help');
 const helpButton = document.querySelector('#help-open');
 helpButton.onclick = () => help.showModal();
 help.onclose = () => helpButton.focus();
 </script>
-<script type="module" src="./beta/assembly.js?v=17"></script>
+<script type="module" src="./beta/assembly.js?v=18"></script>
 </body>
 </html>

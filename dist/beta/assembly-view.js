@@ -2,10 +2,10 @@ import {rotationHandles} from './rotation-handles.js?v=1';
 import * as THREE from 'three';
 import {OrbitControls} from '../vendor/OrbitControls.js';
 import {parseSTL, PITCH} from '../core.js?v=1.9.14';
-import {workspaceSize, boardSize, cellKey, levelHeights, splitLayers, insideCorners, pieceMesh, filletMesh, filletFile} from './assembly-solid.js?v=7';
-import {loadTechnicSTL, modelFile} from './technic-assets.js?v=3';
+import {holeCenterHeight,partHeight, voxelKey, workspaceSize, boardSize, cellKey, levelHeights, splitLayers, insideCorners, pieceMesh, filletMesh, filletFile} from './assembly-solid.js?v=8';
+import {loadTechnicSTL, modelFile, holeAxis} from './technic-assets.js?v=4';
 
-export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,pointTool,firstPoint,rotateSelection) {
+export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,pointTool,firstPoint,rotateSelection,editing) {
   const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   host.append(renderer.domElement);
@@ -138,16 +138,95 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
   const ray = new THREE.Raycaster();
   const plane = new THREE.Plane(new THREE.Vector3(0,0,1),0);
   const canvas = renderer.domElement;
+  canvas.tabIndex=0;
   let press, drag;
   function pointerPoint(event,surface=plane) {
     const box = canvas.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(2*(event.clientX-box.left)/box.width-1,1-2*(event.clientY-box.top)/box.height),camera);
     return ray.ray.intersectPlane(surface,new THREE.Vector3());
   }
+  const guides=new THREE.Group(); guides.name='connection-faces'; scene.add(guides);
+  const guideMaterial=new THREE.MeshBasicMaterial({color:0x33a28f,transparent:true,opacity:.18,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
+  let guideLayout,guideLevel;
+  // Require an exterior plane, so the ledge inside a bore cannot act as a workplane.
+  function exteriorStep(box,nx,ny,nz,x,y,z) {
+    if(nx>.999 && x>=box.max.x-.04) return positiveX;
+    if(nx<-.999 && x<=box.min.x+.04) return negativeX;
+    if(ny>.999 && y>=box.max.y-.04) return negativeRow;
+    if(ny<-.999 && y<=box.min.y+.04) return positiveRow;
+    if(nz>.999 && z>=box.max.z-.04) return up;
+  }
+  const positiveX=[1,0,0],negativeX=[-1,0,0],positiveRow=[0,1,0],negativeRow=[0,-1,0],up=[0,0,1];
+  function updateGuides(layout,z) {
+    guides.visible=editing.adding() && !inspection.visible;
+    if(!guides.visible || (layout===guideLayout && z===guideLevel)) return;
+    guideLayout=layout; guideLevel=z;
+    for(const m of guides.children) m.geometry.dispose();
+    guides.clear();
+    const triangles=[];
+    for(const mesh of model.children) {
+      const {cell,level}=mesh.userData;
+      if(cell==null || level!==z) continue;
+      const x=cell%boardSize,y=Math.floor(cell/boardSize);
+      const {position,normal}=mesh.geometry.attributes;
+      for(let i=0;i<position.count;i+=3) {
+        const step=exteriorStep(mesh.geometry.boundingBox,normal.getX(i),normal.getY(i),normal.getZ(i),
+          position.getX(i),position.getY(i),position.getZ(i));
+        if(!step) continue;
+        const [dx,dy,dz]=step,tx=x+dx,ty=y+dy,tz=z+dz;
+        if(tx<0||tx>=boardSize||ty<0||ty>=boardSize||tz>=boardSize||layout.has(voxelKey(tx,ty,tz))) continue;
+        if(dz && levelHeightsForGuides[tz]-mesh.geometry.boundingBox.max.z>.201) continue;
+        for(let v=i;v<i+3;v++) triangles.push(position.getX(v),position.getY(v),position.getZ(v));
+      }
+    }
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(triangles,3));
+    guides.add(new THREE.Mesh(geometry,guideMaterial));
+  }
+  let levelHeightsForGuides=[];
+  const errors=new THREE.Group(); errors.name='rejected-placement'; scene.add(errors);
+  function clearMarks() {
+    for(const child of errors.children) {child.geometry.dispose(); child.material.dispose();}
+    errors.clear();
+  }
+  function markBounds(boxes) {
+    clearMarks();
+    for(const {min,max} of boxes) {
+      const box=new THREE.Box3Helper(new THREE.Box3(new THREE.Vector3(...min),new THREE.Vector3(...max)),0xf03920);
+      box.material.depthTest=false; box.renderOrder=9; errors.add(box);
+    }
+    draw();
+  }
+  function markCells(parts,z) {
+    const heights=levelHeights(renderedAssembly ?? new Map());
+    markBounds(parts.map(p=>{
+      const base=heights[p.z ?? z] ?? baseHeight;
+      const lo=new THREE.Vector3(p.x*PITCH-4,-p.y*PITCH-4,base);
+      return {min:lo.toArray(),max:lo.clone().addScalar(PITCH).toArray()};
+    }));
+  }
+  function addFace(hit) {
+    if(editing.adding() && hit?.object?.userData.cell!=null) {
+      return exteriorStep(hit.object.geometry.boundingBox,...hit.face.normal.toArray(),...hit.point.toArray());
+    }
+  }
   function cellAt(point) {
     if (!point) return;
     const x=Math.round(point.x/PITCH), y=Math.round(-point.y/PITCH);
     if (x>=0 && x<boardSize && y>=0 && y<boardSize) return cellKey(x,y);
+  }
+  const loupe=document.querySelector('#touch-loupe');
+  function magnify(event) {
+    const rect=canvas.getBoundingClientRect(), x=event.clientX-rect.left,y=event.clientY-rect.top;
+    const sx=canvas.width/rect.width,sy=canvas.height/rect.height;
+    draw();
+    const pen=loupe.getContext('2d');
+    pen.clearRect(0,0,104,104);
+    pen.drawImage(canvas,(x-26)*sx,(y-26)*sy,52*sx,52*sy,0,0,104,104);
+    pen.strokeStyle='#26334a';pen.strokeRect(48,48,8,8);
+    loupe.style.left=Math.max(0,Math.min(rect.width-104,x-52))+'px';
+    loupe.style.top=(y>130?y-125:Math.min(rect.height-104,y+22))+'px';
+    loupe.hidden=false;
   }
   function dragOffset(event) {
     const point = pointerPoint(event,drag.surface);
@@ -157,13 +236,28 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
   canvas.addEventListener('pointerdown',event=>{
     if (!event.isPrimary) {
       if (press) press.multitouch = true;
+      loupe.hidden=true;
       clearGhost();
       return;
     }
     if (event.button!==0) return;
+    canvas.focus({preventScroll:true});
     press = {id:event.pointerId,x:event.clientX,y:event.clientY,moved:false,multitouch:false};
     const point = pointerPoint(event);
-    const hit = ray.intersectObjects(model.children,false).find(hit=>hit.object.userData.cell!==undefined && hit.object.userData.level===activeLevel);
+    const hits=ray.intersectObjects(model.children,false);
+    const surfaceHit=hits[0];
+    if(editing.aligning() && surfaceHit?.object.userData.cell!=null) {
+      press.reference=surfaceHit.object.userData; canvas.setPointerCapture(event.pointerId);
+      event.stopImmediatePropagation(); return;
+    }
+    const step=addFace(surfaceHit);
+    if(step) {
+      const [dx,dy,dz]=step;
+      press.stack={...surfaceHit.object.userData,dx,dy,dz};
+      canvas.setPointerCapture(event.pointerId);
+      event.stopImmediatePropagation(); return;
+    }
+    const hit=hits.find(hit=>hit.object.userData.cell!==undefined && hit.object.userData.level===activeLevel);
     const source = hit?.object.userData.cell ?? cellAt(point);
     if (pointTool()) {
       event.preventDefault();
@@ -201,7 +295,13 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
       return;
     }
     if (!drag) {
-      if (!press || (press.touchPlace && !press.multitouch)) previewPoint(pointerPoint(event));
+      if (!press || (press.touchPlace && !press.multitouch)) {
+        const point=pointerPoint(event), hit=!press && editing.adding() && ray.intersectObjects(model.children,false)[0];
+        const step=addFace(hit);
+        if(step) showGhost(editing.facePlan(hit.object.userData.cell,hit.object.userData.level,...step));
+        else previewPoint(point);
+        if(event.pointerType==='touch' && press?.touchPlace) magnify(event);
+      }
       else clearGhost();
       return;
     }
@@ -213,6 +313,18 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
     draw();
   });
   function finish(event) {
+    loupe.hidden=true;
+    if (press?.reference && press.id===event.pointerId) {
+      const {cell,level}=press.reference,tap=isTap(event);
+      press=null; event.stopImmediatePropagation();
+      if(tap && event.type==='pointerup') editing.alignTo(cell,level); return;
+    }
+    if (press?.stack && press.id===event.pointerId) {
+      const {cell,level,dx,dy,dz}=press.stack, tap=isTap(event);
+      press=null; event.stopImmediatePropagation();
+      if (tap && event.type==='pointerup') editing.stackOn(cell,level,dx,dy,dz);
+      return;
+    }
     if (press?.pick && press.id===event.pointerId) {
       const gesture=press;
       press=null;
@@ -262,7 +374,7 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
     selectCell(target);
   });
   canvas.addEventListener('pointerleave',()=>{
-    if (!press) clearPreview();
+    if (!press) {clearPreview();}
   });
   function resize() {
     const {clientWidth:w, clientHeight:h} = host;
@@ -349,7 +461,7 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
       return;
     }
     ghost.visible = true;
-    const key = plan.map(p=>[p.x-plan[0].x,p.y-plan[0].y,p.shape,p.turn,p.bore,p.axis,p.pose,p.beam ? p.direction : null,p.thickness].join('/')).join('|');
+    const key = plan.map(p=>[p.x-plan[0].x,p.y-plan[0].y,p.shape,p.turn,p.bore,p.axis,p.pose,p.beam ? p.direction : null,p.thickness,p.profileDepth,p.profileEnds,p.z].join('/')).join('|');
     if (key!==ghostKey) {
       clearGhost();
       ghostKey = key;
@@ -370,7 +482,7 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
     }
     plan.forEach((part,i)=>{
       const mesh = ghost.children[i];
-      mesh.position.set(part.x*PITCH,-part.y*PITCH,baseHeight);
+      mesh.position.set(part.x*PITCH,-part.y*PITCH,part.z!=null?(levelHeightsForGuides[part.z] ?? baseHeight):baseHeight);
       mesh.material = previewMaterials[part.blocked?1:0];
     });
     draw();
@@ -380,7 +492,16 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
   inspection.name = 'disconnected-components';
   inspection.visible = false;
   scene.add(inspection);
+  let inspected=-1;
+  nav('next-component').onclick=()=>{
+    if(!inspection.children.length) return;
+    inspected=(inspected+1)%inspection.children.length;
+    frameBounds(new THREE.Box3().setFromObject(inspection.children[inspected]));
+    nav('next-component').textContent='次の未接続部分へ '+(inspected+1)+' / '+inspection.children.length;
+  };
   function endInspection() {
+    inspected=-1; nav('next-component').hidden=true;
+    nav('next-component').textContent='次の未接続部分へ';
     inspection.visible = false;
     nav('end-inspection').hidden = true;
     model.visible = true;
@@ -403,9 +524,9 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
         color:new THREE.Color().setHSL((.55+i*.618)%1,.68,.48)
       })));
     }
-    model.visible = selectionFrame.visible = false;
-    inspection.visible = true;
-    nav('end-inspection').hidden = false;
+    model.visible = selectionFrame.visible = false;positionHandles();
+    inspection.visible = true; guides.visible=axisLines.visible=false;
+    nav('end-inspection').hidden = false; nav('next-component').hidden=false;
     nav('fit').click();
     host.scrollIntoView({block:'nearest'});
   }
@@ -444,21 +565,81 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
   scene.add(selectionFrame);
   let requested, activeCell, groupSelection=new Set(), marked=null;
   const handles=rotationHandles(host,()=>camera,rotateSelection,showGhost,clearGhost);
-  positionHandles=()=>handles(bounds,activeCell!=null && selectionFrame.visible && !drag);
+  const gripHost=host.parentElement.querySelector('.beam-grips');
+  const grips=[...gripHost.children];
+  let resizing=null;
+  function projectCell(p) {
+    const v=new THREE.Vector3(p.x*PITCH,-p.y*PITCH,baseHeight+partHeight(p)/2).project(camera);
+    return {x:(v.x+1)*host.clientWidth/2,y:(1-v.y)*host.clientHeight/2};
+  }
+  positionHandles=()=>{
+    handles(bounds,activeCell!=null && selectionFrame.visible && !drag);
+    const group=editing.beam();
+    gripHost.hidden=!selectionFrame.visible || !!drag || group.length<2 || !!groupSelection.size;
+    if(gripHost.hidden) return;
+    for(const [i,part] of [group[0],group.at(-1)].entries()) {
+      const pt=projectCell(part);
+      grips[i].style.left=pt.x+'px'; grips[i].style.top=(pt.y+19)+'px';
+    }
+  };
+  for(const [i,button] of grips.entries()) {
+    button.onpointerdown=e=>{
+      if(e.button!==0) return;
+      const group=editing.beam(), a=projectCell(group[0]), b=projectCell(group.at(-1));
+      const dx=(b.x-a.x)/(group.length-1),dy=(b.y-a.y)/(group.length-1);
+      if(dx*dx+dy*dy<1) return;
+      e.preventDefault();button.setPointerCapture(e.pointerId);
+      resizing={id:e.pointerId,x:e.clientX,y:e.clientY,dx,dy,length:group.length,next:group.length};
+    };
+    button.onpointermove=e=>{
+      const d=resizing;
+      if(d?.id!==e.pointerId) return;
+      const steps=Math.round(((e.clientX-d.x)*d.dx+(e.clientY-d.y)*d.dy)/(d.dx*d.dx+d.dy*d.dy));
+      d.next=Math.min(boardSize,Math.max(2,d.length+(i?steps:-steps)));
+      showGhost(editing.resizeBeam(i,d.next,false)); button.textContent=d.next+' L';
+    };
+    button.onpointerup=button.onpointercancel=e=>{
+      if(resizing?.id!==e.pointerId) return;
+      const {next,length}=resizing; resizing=null; button.textContent='↔'; clearGhost();
+      if(e.type==='pointerup' && next!==length) editing.resizeBeam(i,next,true);
+    };
+  }
+  const faded=new THREE.MeshStandardMaterial({color:0xabb7c4,transparent:true,opacity:.18,depthWrite:false});
+  const axisLines=new THREE.LineSegments(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0xd73346,depthTest:false}));
+  axisLines.name='bore-centerlines';axisLines.renderOrder=4; scene.add(axisLines);
+  nav('axes').onchange=nav('isolate').onchange=()=>highlight();
   function highlight(cell = activeCell) {
+    if(renderedAssembly) updateGuides(renderedAssembly,activeLevel);
     const part = requested?.get(cell);
+    const axisPoints=[];
     bounds.makeEmpty();
     selectionFrame.position.set(0,0,0);
     for (const mesh of model.children) {
       const chosen = mesh.userData.level===activeLevel && (groupSelection.has(mesh.userData.cell) || mesh.userData.cell===marked || (part && (mesh.userData.cell===cell || (part.beam && mesh.userData.beam===part.beam))));
-      mesh.material = chosen ? selectedMaterial : materials.get(mesh.userData.kind);
-      if (chosen) bounds.expandByObject(mesh);
+      mesh.material = chosen ? selectedMaterial : nav('isolate').checked && mesh.userData.level!==activeLevel ? faded : materials.get(mesh.userData.kind);
+      if (chosen) {
+        bounds.expandByObject(mesh);
+        const piece=requested.get(mesh.userData.cell);
+        if(piece && nav('axes').checked) {
+          const a=new THREE.Vector3(piece.x*PITCH,-piece.y*PITCH,baseHeight+holeCenterHeight(piece));
+          const axis=holeAxis(piece), key=axis==='vertical'?'z':axis;
+          const b=a.clone(); a[key]-=workspaceSize; b[key]+=workspaceSize; axisPoints.push(a,b);
+        }
+      }
     }
+    axisLines.geometry.dispose(); axisLines.geometry=new THREE.BufferGeometry().setFromPoints(axisPoints);
+    axisLines.visible=axisPoints.length>0 && !inspection.visible;
     selectionFrame.visible = !inspection.visible && !bounds.isEmpty();
     measure();
     if (selectionFrame.visible) bounds.expandByScalar(.55);
     draw();
   }
+  function frameBounds(box) {
+    if(box.isEmpty()) return;
+    const sphere=box.getBoundingSphere(new THREE.Sphere());
+    frameView(sphere.center,direction(),Math.max(8,sphere.radius*1.4));
+  }
+  nav('focus').onclick=()=>frameBounds(bounds);
   function clear() {
     selectionFrame.visible = false;
     for (const mesh of [...model.children]) {
@@ -470,12 +651,14 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
     geometry.computeVertexNormals();
+    geometry.computeBoundingBox();
     const mesh = new THREE.Mesh(geometry,materials.get(kind));
     mesh.userData = {kind,level,cell,beam};
     model.add(mesh);
   }
   async function update(cells,selection,group,first,level,assembly) {
-    const offsets=levelHeights(assembly);
+    clearMarks();
+    const offsets=levelHeights(assembly); levelHeightsForGuides=offsets;
     if (activeLevel!==level) {
       const dz=offsets[level]-baseHeight;
       camera.position.z+=dz; controls.target.z+=dz; controls.update();
@@ -504,7 +687,7 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
         if (!sources.has(file)) sources.set(file,parseSTL(await loadTechnicSTL(file)));
       }));
       if (requested!==cells || renderedAssembly!==assembly) return;
-      clear();
+      clear(); guideLayout=null;
       for (const [z,layer] of layers) for (const piece of layer.values()) add(pieceMesh(piece,layer,sources,assembly,offsets),piece.shape,z,cellKey(piece.x,piece.y),piece.beam);
       for (const corner of corners) add(filletMesh(corner,sources.get(filletFile)),'fillet',corner.z);
       highlight();
@@ -518,5 +701,5 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
       message.textContent = '3Dモデルを読み込めませんでした。';
     }
   }
-  return {update,inspect,previewCell,clearPreview};
+  return {update,inspect,previewCell,clearPreview,markCells,markBounds};
 }

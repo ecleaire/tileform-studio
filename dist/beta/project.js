@@ -1,5 +1,5 @@
-import {boardSize,voxelKey} from './assembly-solid.js?v=7';
-import {presets,boreDiameter} from './technic-assets.js?v=3';
+import {boardSize,voxelKey} from './assembly-solid.js?v=8';
+import {presets,boreDiameter} from './technic-assets.js?v=4';
 
 export const directions = [[1,0],[0,1],[-1,0],[0,-1]];
 export function serializeProject(cells) {
@@ -30,6 +30,15 @@ export function parseProject(text) {
       const cyclic=Math.abs(a[1])===Math.abs(a[0])%3+1;
       if ((cyclic?1:-1)*Math.sign(a[0]*a[1]*a[2])!==1) invalid();
       piece.pose=[...a];
+    }
+    if(p.profileEnds!==undefined) {
+      if(!p.pose || !Array.isArray(p.profileEnds) || p.profileEnds.length!==2 ||
+          !p.profileEnds.every(n=>Number.isFinite(n)&&n>=1&&n<=6)) invalid();
+      piece.profileEnds=[...p.profileEnds];
+    }
+    if(p.profileDepth!==undefined) {
+      if(!p.pose || !Number.isFinite(p.profileDepth) || p.profileDepth<2 || p.profileDepth>12) invalid();
+      piece.profileDepth=p.profileDepth;
     }
     if (p.axis!==undefined) {
       if (!p.beam || p.bore!=='horizontal' || !['x','y'].includes(p.axis)) invalid();

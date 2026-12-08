@@ -29,6 +29,63 @@ const english = {
   "1段上へ": "Up one layer", "1段下へ": "Down one layer",
   "移動先の段にパーツがあります。": "A part already occupies the destination on that layer.",
   "選択したパーツは「1段上へ」「1段下へ」で同じ位置の隣の段に移せます。範囲選択するとまとめて移動できます。": "Use Up one layer or Down one layer to move the selection vertically. Use range selection to move several parts together.",
+  "この段では穴の中心高さが一致しません。": "The bore centers differ in height on this layer.",
+  "ビーム移動": "Move beam",
+  "選択を拡大": "Frame selection",
+  "複数選択": "Multi-select",
+  "ビームを立てる": "Stand beam upright",
+  "整列・連続複製": "Align and repeat",
+  "合わせる軸": "Alignment axis",
+  "基準の穴を選ぶ": "Pick reference hole",
+  "複製数": "Number of copies",
+  "間隔（マス）": "Spacing (cells)",
+  "複製方向": "Repeat along",
+  "連続複製": "Linear pattern",
+  "表示設定": "View settings",
+  "他の段を半透明にする": "Fade other layers",
+  "選択した穴の中心線": "Selected bore axes",
+  "登録した組み合わせ": "Saved assemblies",
+  "組み合わせ名": "Assembly name",
+  "選択を登録": "Save selection",
+  "配置する": "Place",
+  "設計名": "Design name",
+  "端末に保存": "Save on device",
+  "保存した設計": "Saved designs",
+  "設計を開く": "Open design",
+  "穴のはめ合いテスト": "Pin fit test",
+  "穴径テストピースSTL": "Bore fit test STL",
+  "編集パネル": "Tools panel",
+  "次の未接続部分へ": "Next disconnected component",
+  "全消去を取り消す ↩": "Undo clear ↩",
+  "始端を伸縮": "Resize start",
+  "終端を伸縮": "Resize end",
+  "穴中心を整列": "Align bore centers",
+  "パーツを選んでください。": "Select a part.",
+  "基準にする穴を選んでください。": "Choose a reference hole.",
+  "ビームを立てる空間が足りません。": "There is not enough space to stand the beam upright.",
+  "作業範囲外です。": "Outside the workspace.",
+  "端末に保存しました。": "Saved to this device.",
+  "端末に保存できませんでした。": "Could not save to this device.",
+  "端末内の保存データを開けませんでした。": "Could not open local data.",
+  "テストピースのダウンロードを開始しました。": "Fit test download started.",
+  "テストピースを出力できませんでした。": "Could not export the fit test.",
+  "組み立てと調整": "Assembly and adjustments",
+  "上面に追加": "Stack part",
+  "パーツ追加": "Add part",
+  "パーツ削除": "Delete part",
+  "パーツ編集": "Edit part",
+  "ビーム編集": "Edit beam",
+  "ビーム追加": "Add beam",
+  "パーツ移動": "Move part",
+  "段移動": "Move between layers",
+  "回転": "Rotate",
+  "反転複製": "Mirror copy",
+  "穴の向き変更": "Change bore axis",
+  "選択したパーツの ↻ X・↻ Y を押すと90°回転します。ドラッグして角度を選ぶこともできます。ビームの長手方向に直交する軸で90°回すと、端を支点に立ち上がります。": "Click X or Y for a quarter-turn, or drag to choose the angle. Turn a beam around its transverse axis to stand it on one end.",
+  "形状を選ぶと空いている接続面に色が付きます。上面を押すと積み重なり、側面を押すと隣に追加されます。タッチで空きマスからドラッグすると指のそばに拡大図が表示されます。": "Choose a shape to highlight exposed faces. Tap the top to stack or a side to place alongside. Drag from an empty cell for a magnified touch preview.",
+  "選択・移動では矢印キーで1マスずつ移動できます。複数選択ではパーツをタップして追加・解除します。ビーム両端の ↔ をドラッグすると、反対側を固定して長さを変えられます。": "Use the arrow keys in Select / move to nudge the selection. Tap parts in Multi-select to toggle them. Drag either beam end grip to resize from the opposite end.",
+  "整列は移したい穴を選び、合わせる軸と基準の穴を指定します。連続複製の間隔は元の位置からのマス数です。": "Select the hole to move, choose an axis, then pick a reference hole. Pattern spacing is the distance between copies in cells.",
+  "よく使う選択範囲は「登録した組み合わせ」に、設計全体は「編集用ファイル」に名前を付けて保存できます。このブラウザで再利用できます。": "Save selections under Saved assemblies or complete designs under Project files. Named items are available in this browser.",
   "選択・移動": "Select / move", "選択・移動 (Esc)": "Select / move (Esc)",
   "作業面の高さ": "Workplane height", "コピー": "Copy", "貼り付け": "Paste", "コピーしました。": "Copied.", "貼り付け先を選んでください。": "Choose a paste location.",
   "X軸回転": "Rotate about X", "Y軸回転": "Rotate about Y", "接続を確認中…": "Checking support…",
@@ -334,12 +391,14 @@ const english = {
 let inEnglish = false;
 let observer;
 const originals = new WeakMap();
-const attributes = ['aria-label','title','alt'];
+const attributes = ['aria-label','aria-description','title','alt'];
 
 export function tr(text) {
   if (!inEnglish) return text;
   if (Object.hasOwn(english,text)) return english[text];
   return text
+    .replace(/^次の未接続部分へ (.+)$/, 'Next disconnected component $1')
+    .replace(/^(.+)を(取り消す|やり直す)$/, (_, action, verb) => (verb==='取り消す'?'Undo ':'Redo ')+(english[action]||action))
     .replace(/^列 (\d+) · 行 (\d+)(?: · (.+))?$/, (_, col, row, part) => `Column ${col} · Row ${row}${part ? ' · ' + english[part] : ''}`)
     .replace(/^(\d+)個を選択$/, '$1 selected')
     .replace(/^(\d+) ピース$/, '$1 pieces')

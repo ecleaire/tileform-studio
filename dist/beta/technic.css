@@ -484,3 +484,16 @@ button:disabled { opacity: .5; cursor: default; }
   .maker-inspector > details > summary, .maker-actions button { min-height: 44px; }
   .view-buttons button { width: 44px; height: 44px; }
 }
+
+#touch-loupe { position:absolute; width:104px; height:104px; border:2px solid white; border-radius:50%; box-shadow:0 1px 6px #26334a88; pointer-events:none; z-index:3; }
+.beam-grips { position:absolute; inset:0; pointer-events:none; }
+.beam-grips button { position:absolute; transform:translate(-50%,-50%); pointer-events:auto; touch-action:none; border:1px solid #476185; border-radius:4px; background:white; color:#243858; padding:1px 6px; }
+#maker-recover { position:absolute; right:4px; bottom:4px; z-index:2; }
+#technic-assembly .assembly-editor.view-only { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
+.library-tools select,.library-tools input,.project-options input:not([hidden]),.project-options select { max-width:100%; }
+.precision-tools label,.display-options label,.library-tools label { display:block; }
+.precision-tools input { width:5em; }
+@media (min-width:1200px) {
+  .workspace-actions #maker-undo:not(:disabled) { display:inline-flex; align-items:center; gap:4px; width:auto; padding-inline:8px; }
+  #maker-undo:not(:disabled)::after { content:attr(aria-description); font-size:12px; }
+}
