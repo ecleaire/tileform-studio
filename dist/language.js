@@ -1,4 +1,16 @@
 const english = {
+  "形を選び、作業面の空きマスをクリックして置きます。置いたパーツを選ぶと回転・移動できます。": "Choose a shape, then click an empty cell on the workplane to place it. Select a part to rotate or move it.",
+  "長さ・寸法": "Length and size",
+  "長さ（穴数）": "Length (holes)",
+  "直線ビーム": "Straight beam",
+  "配置方向": "Direction",
+  "選択したビームに適用": "Apply to selected beam",
+  "右へ": "Right", "下へ": "Down", "左へ": "Left", "上へ": "Up",
+  "3Dビュー": "3D view", "平面図": "Plan view", "斜めから": "Perspective", "真上から": "Top view",
+  "3Dモデルを読み込めませんでした。": "The 3D model could not be loaded.",
+  "3Dビューを開始できませんでした。": "The 3D view could not start.",
+  "ビームを置ける空きマスが足りません。長さか配置方向を変更してください。": "There is not enough free space. Adjust the length or direction.",
+
   "ビーム設計": "Beam design",
   "パーツ組み立て": "Part assembly",
   "テクニックパーツ設計 | Tileform Studio Beta": "Technic Part Designer | Tileform Studio Beta",

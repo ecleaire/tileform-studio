@@ -1,11 +1,11 @@
 import {browserSettings} from '../settings.js?v=1.9.14-beta.1';
 import {loadTechnicSTL, presets} from './technic-assets.js';
-import {boardSize, buildAssembly, cellKey, filletFile, insideCorners} from './assembly-solid.js';
+import {boardSize, buildAssembly, cellKey, filletFile, insideCorners} from './assembly-solid.js?v=2';
 
 const storage = browserSettings(true);
 const key = 'tileform.assembly.v1';
 const get = id => document.querySelector('#maker-' + id);
-const grid = get('grid'), shape = get('shape'), status = get('status'), download = get('export');
+const grid = get('grid'), status = get('status'), download = get('export');
 const example = [
   {x:3,y:3,shape:'two-rounded',turn:0},
   {x:3,y:4,shape:'one-rounded',turn:3},
@@ -23,11 +23,20 @@ const shapeNames = {square:'1L 角型','one-rounded':'1L 片端丸型','two-roun
 const inBoard = value => Number.isInteger(value) && value >= 0 && value < boardSize;
 let cells = fromPieces(example), selected = null, moving = false, exporting = false, focusCell = cellKey(4,4);
 const history = [];
+let refreshView = () => {};
 
 try {
-  const saved = JSON.parse(storage.getItem(key));
+  const record = JSON.parse(storage.getItem(key));
+  const legacy = Array.isArray(record);
+  const saved = legacy ? record : record?.pieces;
   if (Array.isArray(saved) && saved.length <= boardSize ** 2 && saved.every(piece => inBoard(piece?.x)
-    && inBoard(piece.y) && presets.has(piece.shape) && [0,1,2,3].includes(piece.turn))) cells = fromPieces(saved);
+    && inBoard(piece.y) && presets.has(piece.shape) && [0,1,2,3].includes(piece.turn))) {
+    cells = fromPieces(saved);
+    if (legacy) {
+      orientConnections(cells,new Map());
+      persist();
+    }
+  }
 } catch {}
 
 const buttons = Array.from({length:boardSize ** 2}, (_, index) => {
@@ -44,6 +53,8 @@ const buttons = Array.from({length:boardSize ** 2}, (_, index) => {
 grid.append(...buttons);
 
 function render() {
+  refreshView();
+  showBeamOptions();
   for (const button of buttons) {
     const index = Number(button.dataset.cell), piece = cells.get(index);
     const x = index % boardSize, y = Math.floor(index / boardSize);
@@ -56,31 +67,50 @@ function render() {
     marker.dataset.shape = piece?.shape ?? '';
     marker.style.transform = `rotate(${(piece?.turn ?? 0)*90}deg)`;
   }
-  grid.querySelectorAll('.maker-fillet').forEach(element => element.remove());
-  for (const {x,y,turn} of insideCorners(cells)) {
-    const marker = document.createElement('span');
-    marker.className = 'maker-fillet';
-    marker.style.left = x*100/boardSize + '%';
-    marker.style.top = y*100/boardSize + '%';
-    marker.style.setProperty('--turn',turn*90 + 'deg');
-    marker.setAttribute('aria-hidden','true');
-    grid.append(marker);
-  }
   for (const id of ['change','rotate','move','delete']) get(id).disabled = !cells.has(selected);
+  get('change').disabled = !cells.has(selected) || tool()==='beam' || Boolean(cells.get(selected)?.beam);
   get('move').setAttribute('aria-pressed',String(moving));
   get('undo').disabled = !history.length;
   get('clear').disabled = !cells.size;
   download.disabled = exporting || !cells.size;
 }
 
+function persist() {
+  try { storage.setItem(key,JSON.stringify({pieces:[...cells.values()]})); } catch {}
+}
+
 function save() {
-  try { storage.setItem(key,JSON.stringify([...cells.values()])); } catch {}
+  persist();
   render();
+}
+
+// Directions in clockwise order match the four quarter turns of the source models.
+function neighbors(layout, {x,y}) {
+  return [[x,y-1],[x+1,y],[x,y+1],[x-1,y]].flatMap(([col,row],direction) =>
+    inBoard(col) && inBoard(row) && layout.has(cellKey(col,row)) ? [direction] : []);
+}
+
+function orientConnections(layout, previous) {
+  for (const [index,piece] of layout) {
+    if (piece.beam || piece.shape === 'square') continue;
+    const sides = neighbors(layout,piece);
+    if (previous.get(index)?.shape === piece.shape && sides.join() === neighbors(previous,piece).join()) continue;
+    let turn = piece.turn;
+    if (piece.shape === 'two-rounded' && sides.length === 1) turn = (sides[0]+2)%4;
+    if (piece.shape === 'one-rounded' && sides.length === 2) {
+      // Turn zero rounds the northwest corner, opposite the east and south joints.
+      for (let q=0;q<4;q++) {
+        if (sides.includes((q+1)%4) && sides.includes((q+2)%4)) turn=q;
+      }
+    }
+    if (turn !== piece.turn) layout.set(index,{...piece,turn});
+  }
 }
 
 function edit(next, nextSelection = selected) {
   history.push({cells,selected});
   if (history.length > 50) history.shift();
+  orientConnections(next,cells);
   cells = next;
   selected = nextSelection;
   moving = false;
@@ -88,13 +118,87 @@ function edit(next, nextSelection = selected) {
   save();
 }
 
+const tool = () => document.querySelector('[name="maker-shape"]:checked').value;
+const beamInput = name => document.querySelector('#beam-'+name);
+const steps = [[1,0],[0,1],[-1,0],[0,-1]];
+
+function groupOf(piece) {
+  return piece?.beam ? [...cells.values()].filter(item=>item.beam===piece.beam).sort((a,b)=>a.offset-b.offset) : [];
+}
+
+function dimensionTab(length) {
+  for (const [id,active] of [['length',length],['direction',!length]]) {
+    document.getElementById(id+'-panel').hidden = !active;
+    document.getElementById(id+'-tab').setAttribute('aria-selected',String(active));
+  }
+}
+document.querySelector('#length-tab').onclick = () => dimensionTab(true);
+document.querySelector('#direction-tab').onclick = () => dimensionTab(false);
+
+function showBeamOptions() {
+  const enabled = tool()==='beam';
+  beamInput('options').hidden = !enabled;
+  beamInput('apply').hidden = !enabled || !cells.get(selected)?.beam;
+  const count = beamInput('holes');
+  beamInput('length').textContent = count.validity.valid ? ((count.valueAsNumber-1)*8+7.8)+' mm' : '';
+}
+beamInput('holes').oninput = showBeamOptions;
+document.querySelectorAll('[name="maker-shape"]').forEach(input=>input.onchange=()=>{
+  if (tool() === 'beam') selected = null;
+  moving = false;
+  dimensionTab(true);
+  status.textContent = '';
+  render();
+});
+function readBeam() {
+  const inputs = ['holes','diameter','thickness'].map(beamInput);
+  if (!inputs.every(input=>input.reportValidity())) return null;
+  const [length,diameter,thickness] = inputs.map(input=>input.valueAsNumber);
+  return {length,diameter,thickness,direction:Number(beamInput('direction').value)};
+}
+function loadBeam(parts) {
+  document.querySelector('[name="maker-shape"][value="beam"]').checked = true;
+  beamInput('holes').value = parts.length;
+  for (const name of ['diameter','thickness','direction']) beamInput(name).value = parts[0][name];
+  dimensionTab(true);
+}
+function placeBeam(x,y,design,old=[]) {
+  if (!design) return;
+  const {length,direction,diameter,thickness} = design;
+  const [dx,dy] = steps[direction];
+  const next = new Map(cells);
+  for (const part of old) next.delete(cellKey(part.x,part.y));
+  const beam = old[0]?.beam || crypto.randomUUID();
+  for (let offset=0;offset<length;offset++) {
+    const col=x+dx*offset, row=y+dy*offset;
+    const index=cellKey(col,row);
+    if (!inBoard(col) || !inBoard(row) || next.has(index)) {
+      status.textContent = 'ビームを置ける空きマスが足りません。長さか配置方向を変更してください。';
+      return;
+    }
+    const first=offset===0, last=offset===length-1;
+    next.set(index,{x:col,y:row,shape:first||last?'two-rounded':'square',
+      turn:first?(direction+3)%4:last?(direction+1)%4:0,beam,offset,direction,diameter,thickness});
+  }
+  edit(next,cellKey(x,y));
+}
+beamInput('apply').onclick = ()=>{
+  const group = groupOf(cells.get(selected));
+  if (group.length) placeBeam(group[0].x,group[0].y,readBeam(),group);
+};
+
 function selectCell(index) {
   focusCell = index;
   const x = index % boardSize, y = Math.floor(index / boardSize);
   if (moving) {
-    if (cells.has(index)) {
+    const group = groupOf(cells.get(selected));
+    if (cells.has(index) && !group.some(part=>cellKey(part.x,part.y)===index)) {
       status.textContent = '移動先の空きマスを選んでください。';
       render();
+      return;
+    }
+    if (group.length) {
+      placeBeam(x,y,{...group[0],length:group.length},group);
       return;
     }
     const next = new Map(cells);
@@ -103,10 +207,14 @@ function selectCell(index) {
     edit(next,index);
   } else if (cells.has(index)) {
     selected = index;
+    const group = groupOf(cells.get(index));
+    if (group.length) loadBeam(group);
     status.textContent = '';
     render();
+  } else if (tool()==='beam') {
+    placeBeam(x,y,readBeam());
   } else {
-    edit(new Map(cells).set(index,{x,y,shape:shape.value,turn:0}),index);
+    edit(new Map(cells).set(index,{x,y,shape:document.querySelector('[name="maker-shape"]:checked').value,turn:0}),index);
   }
 }
 
@@ -121,9 +229,16 @@ grid.addEventListener('keydown', event => {
     buttons[focusCell].focus();
   }
 });
-get('change').onclick = () => edit(new Map(cells).set(selected,{...cells.get(selected),shape:shape.value}));
+get('change').onclick = () => edit(new Map(cells).set(selected,{...cells.get(selected),shape:document.querySelector('[name="maker-shape"]:checked').value}));
 get('rotate').onclick = () => {
   const piece = cells.get(selected);
+  const group = groupOf(piece);
+  if (group.length) {
+    const direction = (piece.direction+1)%4;
+    placeBeam(group[0].x,group[0].y,{...piece,length:group.length,direction},group);
+    if (cells.get(selected)?.direction === direction) beamInput('direction').value = direction;
+    return;
+  }
   edit(new Map(cells).set(selected,{...piece,turn:(piece.turn+1)%4}));
 };
 get('move').onclick = () => {
@@ -133,6 +248,7 @@ get('move').onclick = () => {
 };
 get('delete').onclick = () => {
   const next = new Map(cells);
+  for (const part of groupOf(cells.get(selected))) next.delete(cellKey(part.x,part.y));
   next.delete(selected);
   edit(next,null);
 };
@@ -141,6 +257,8 @@ get('line').onclick = () => edit(fromPieces(line),null);
 get('clear').onclick = () => edit(new Map(),null);
 get('undo').onclick = () => {
   ({cells,selected} = history.pop());
+  const group = groupOf(cells.get(selected));
+  if (group.length) loadBeam(group);
   moving = false;
   status.textContent = '';
   save();
@@ -176,3 +294,12 @@ download.onclick = async () => {
   }
 };
 render();
+
+// Keep grid editing available while the 3D renderer starts.
+import('./assembly-view.js').then(({createView}) => {
+  const update = createView(document.querySelector('#maker-view'),selectCell);
+  refreshView = () => update(cells,selected);
+  refreshView();
+}).catch(() => {
+  document.querySelector('#maker-view-status').textContent = '3Dビューを開始できませんでした。';
+});

@@ -19,7 +19,7 @@ export function insideCorners(cells) {
       if (neighbors.filter(Boolean).length !== 3) continue;
       const ready = neighbors.every((piece, index) => !piece
         || (index + 2 - piece.turn + 4) % 4 >= roundedCorners[piece.shape]);
-      if (ready) corners.push({x, y, turn:(neighbors.indexOf(undefined) + 3) % 4});
+      if (ready) corners.push({x, y, thickness:Math.min(...neighbors.filter(Boolean).map(piece=>piece.thickness ?? partWidth)), turn:(neighbors.indexOf(undefined) + 3) % 4});
     }
   }
   return corners;
@@ -41,7 +41,7 @@ function closeSeam(value, negative, positive) {
   return value + Math.sign(value) * blend * (PITCH / 2 - half + overlap);
 }
 
-function pieceMesh({x, y, shape, turn}, cells, sources) {
+export function pieceMesh({x, y, shape, turn, diameter=4.9, thickness=partWidth}, cells, sources) {
   const left = x > 0 && cells.has(cellKey(x-1, y));
   const right = x < boardSize-1 && cells.has(cellKey(x+1, y));
   const top = cells.has(cellKey(x, y-1));
@@ -49,22 +49,26 @@ function pieceMesh({x, y, shape, turn}, cells, sources) {
   const {positions, size} = sources.get(presets.get(shape));
   const result = new Float32Array(positions.length);
   for (let i = 0; i < positions.length; i += 3) {
-    const [dx, dy] = rotate(positions[i] + 4 - size[0]/2, positions[i+1] + 4 - size[1]/2, turn);
+    const px = positions[i] + 4 - size[0]/2, py = positions[i+1] + 4 - size[1]/2;
+    const radius = Math.hypot(px,py);
+    // Resize the bore ring, preserving the counterbore and the outside envelope.
+    const scale = diameter !== 4.9 && Math.abs(radius-2.45)<.001 ? diameter/(2*radius) : 1;
+    const [dx, dy] = rotate(px*scale, py*scale, turn);
     result[i] = x * PITCH + closeSeam(dx, left, right);
     result[i+1] = -y * PITCH + closeSeam(dy, bottom, top);
-    result[i+2] = positions[i+2];
+    result[i+2] = positions[i+2] * thickness/partWidth;
   }
   return result;
 }
 
-function filletMesh({x, y, turn}, {positions, size}) {
+export function filletMesh({x, y, turn, thickness}, {positions, size}) {
   const result = new Float32Array(positions.length);
   const inset = PITCH / 2 - half + 2 * overlap;
   for (let i = 0; i < positions.length; i += 3) {
     const [dx, dy] = rotate(positions[i] + 4 - inset, positions[i+1] + 4 - inset, turn);
     result[i] = (x - .5) * PITCH + dx;
     result[i+1] = -(y - .5) * PITCH + dy;
-    result[i+2] = positions[i+2] < 1e-6 ? 0 : positions[i+2] * partWidth / size[2];
+    result[i+2] = positions[i+2] < 1e-6 ? 0 : positions[i+2] * thickness / size[2];
   }
   return result;
 }

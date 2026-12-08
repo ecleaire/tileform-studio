@@ -6,7 +6,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>テクニックパーツ設計 | Tileform Studio Beta</title>
   <meta name="description" content="テクニック用ビームを設計し、1Lパーツを組み立ててSTLで書き出せます。">
-  <link rel="stylesheet" href="./beta/technic.css?v=5">
+  <link rel="stylesheet" href="./beta/technic.css?v=6">
+  <script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script>
 </head>
 <body class="technic-site">
 <header class="technic-header">
@@ -14,49 +15,35 @@
   <nav><a id="normal-link" href="./">通常版に戻る</a>
     <button type="button" id="language-toggle" aria-label="Switch to English">EN</button></nav>
 </header>
-<nav class="tool-nav" aria-label="Technic Studio"><a href="./beta/#technic">ビーム設計</a><a href="./beta/#technic-assembly">パーツ組み立て</a></nav>
 <main class="technic-workspace">
-<section id="technic">
-  <h2>テクニック用ビームを作る</h2>
-  <form id="beam-form">
-    <p>LEGO®テクニックの丸ピン向けのパーツです。直線ビームの穴間隔は8 mmです。</p>
-    <div class="beam-stage">    <canvas id="beam-preview" width="600" height="128" role="img" aria-label="ビームの上面プレビュー"></canvas>
-    <output id="beam-size" for="beam-holes beam-thickness"></output>
-</div>
-    <div class="tool-controls">
-    <label class="beam-part" for="beam-part">パーツ形状
-      <select id="beam-part" name="part">
-        <option value="custom">直線ビーム（寸法を指定）</option>
-        <option value="two-rounded">1L 両端丸型</option>
-        <option value="one-rounded">1L 片端丸型</option>
-        <option value="square">1L 角型</option>
-      </select>
-    </label>
-    <fieldset class="beam-fields">
-      <legend class="visually-hidden">ビームの寸法</legend>
-      <label for="beam-holes">穴の数<input type="number" id="beam-holes" name="holes" min="2" max="16" step="1" value="5" required inputmode="numeric"><small>2–16</small></label>
-      <label for="beam-diameter">穴径 (mm)<input type="number" id="beam-diameter" name="diameter" min="4" max="5.6" step="0.1" value="4.8" required inputmode="decimal"><small>4–5.6</small></label>
-      <label for="beam-thickness">厚さ (mm)<input type="number" id="beam-thickness" name="thickness" min="2" max="12" step="0.1" value="7.8" required inputmode="decimal"><small>2–12</small></label>
-    </fieldset>
-    <button type="submit" class="secondary-button" id="beam-export" disabled>ビームのSTLをダウンロード</button>
-    <p id="beam-status" role="status"></p>
-    <p>実物との嵌合は試し刷りで確認してください。</p>
-    </div>
-  </form>
-</section>
 <section id="technic-assembly">
   <h2>テクニックパーツを組み立てる</h2>
   <div class="assembly-editor">
-    <p>空きマスを選ぶとパーツを追加できます。内側の角にはフィレットが自動で入ります。</p>
-    <div id="maker-grid" role="group" aria-label="テクニックパーツの配置"></div>
-    <div class="tool-controls">
-    <label for="maker-shape">追加する形状</label>
-    <select id="maker-shape">
-      <option value="square">1L 角型</option>
-      <option value="one-rounded">1L 片端丸型</option>
-      <option value="two-rounded">1L 両端丸型</option>
-    </select>
-
+    <p>形を選び、作業面の空きマスをクリックして置きます。置いたパーツを選ぶと回転・移動できます。</p>
+    <figure class="assembly-view">
+      <figcaption>3Dビュー <small>ドラッグで回転 · スクロールでズーム</small></figcaption>
+      <div id="maker-view"></div>
+      <div class="camera-tools"><button type="button" id="maker-iso">斜めから</button><button type="button" id="maker-top">真上から</button></div>
+      <p role="status" id="maker-view-status"></p>
+    </figure>
+    <div class="tool-controls maker-inspector">
+      <fieldset class="shape-palette"><legend>追加する形状</legend>
+        <label><input type="radio" name="maker-shape" value="square" checked><span class="shape-icon maker-piece" data-shape="square" aria-hidden="true"></span><span>1L 角型</span></label>
+        <label><input type="radio" name="maker-shape" value="one-rounded"><span class="shape-icon maker-piece" data-shape="one-rounded" aria-hidden="true"></span><span>1L 片端丸型</span></label>
+        <label><input type="radio" name="maker-shape" value="two-rounded"><span class="shape-icon maker-piece" data-shape="two-rounded" aria-hidden="true"></span><span>1L 両端丸型</span></label>
+        <label><input type="radio" name="maker-shape" value="beam"><span class="beam-icon" aria-hidden="true"></span><span>直線ビーム</span></label>
+      </fieldset>
+      <div id="beam-options" hidden>
+        <div role="tablist" aria-label="直線ビーム"><button type="button" role="tab" id="length-tab" aria-controls="length-panel" aria-selected="true">長さ・寸法</button><button type="button" role="tab" id="direction-tab" aria-controls="direction-panel" aria-selected="false">配置方向</button></div>
+        <div id="length-panel" role="tabpanel" aria-labelledby="length-tab" class="beam-fields">
+          <label>長さ（穴数）<input id="beam-holes" type="number" min="2" max="9" step="1" value="4" required></label>
+          <label>穴径 (mm)<input id="beam-diameter" type="number" min="4" max="5.6" step=".1" value="4.9" required></label>
+          <label>厚さ (mm)<input id="beam-thickness" type="number" min="2" max="12" step=".1" value="7.8" required></label>
+        </div>
+        <div id="direction-panel" role="tabpanel" aria-labelledby="direction-tab" hidden><select id="beam-direction" aria-label="配置方向"><option value="0">右へ</option><option value="1">下へ</option><option value="2">左へ</option><option value="3">上へ</option></select></div>
+        <p id="beam-length"></p><button id="beam-apply" type="button" hidden>選択したビームに適用</button>
+      </div>
+      <details class="plan-view" open><summary>平面図</summary><div id="maker-grid" role="group" aria-label="テクニックパーツの配置"></div></details>
     <div class="maker-actions">
       <button type="button" id="maker-change">形状変更</button>
       <button type="button" id="maker-rotate">90°回転</button>
@@ -75,7 +62,11 @@
   </div>
 </section>
 </main>
-<script type="module" src="./beta/technic.js?v=5"></script>
-<script type="module" src="./beta/assembly.js?v=1"></script>
+<script type="module">
+import {browserSettings} from './settings.js?v=1.9.14-beta.1';
+import {setupLanguage} from './language.js?v=1.9.14-beta.6';
+setupLanguage(() => {}, browserSettings(true));
+</script>
+<script type="module" src="./beta/assembly.js?v=2"></script>
 </body>
 </html>
