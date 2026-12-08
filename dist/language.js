@@ -2,7 +2,24 @@ const english = {
   "ベータ版を試す": "Try the beta",
   "通常版に戻る": "Back to the standard version",
   "タイル分割・テクニックパーツ設計ベータ | Tileform Studio": "Tile Splitting and Technic Part Designer Beta | Tileform Studio",
-  "1手戻す": "Undo last split",
+  "1手戻す": "Undo",
+  "テクニックパーツを組み立てる": "Assemble Technic parts",
+  "空きマスを選ぶとパーツを追加できます。内側の角にはフィレットが自動で入ります。": "Select an empty cell to add a part. Inside corners get a fillet automatically.",
+  "追加する形状": "Part to add",
+  "テクニックパーツの配置": "Technic part layout",
+  "形状変更": "Change shape",
+  "90°回転": "Rotate 90°",
+  "移動": "Move",
+  "削除": "Remove",
+  "L字の例": "L-shaped example",
+  "直線の例": "Straight example",
+  "全消去": "Clear all",
+  "組み立てたパーツのSTLをダウンロード": "Download assembled part STL",
+  "移動先の空きマスを選んでください。": "Select an empty cell to move the part.",
+  "組み立てた形状を計算中…": "Generating the assembled part…",
+  "パーツの向きと位置を調整し、ひとつにつながるように配置してください。": "Adjust part positions and orientations to make one connected piece.",
+  "組み立てたパーツのダウンロードを開始しました。": "The assembled part download has started.",
+  "組み立てたパーツを出力できませんでした。再試行してください。": "The assembled part could not be exported. Try again.",
   "テクニック用ビームを作る": "Design a Technic beam",
   "LEGO®テクニックの丸ピン向けのパーツです。直線ビームの穴間隔は8 mmです。": "Choose a part for round LEGO® Technic pins. Straight beam holes are spaced 8 mm apart.",
   "穴の数": "Hole count",
@@ -262,6 +279,7 @@ export function tr(text) {
   if (!inEnglish) return text;
   if (Object.hasOwn(english,text)) return english[text];
   return text
+    .replace(/^列 (\d+) · 行 (\d+)(?: · (.+))?$/, (_, col, row, part) => `Column ${col} · Row ${row}${part ? ' · ' + english[part] : ''}`)
     .replace(/^(\d+) ピース$/, '$1 pieces')
     .replace(/^(横|縦) (\d+)マス/, (_, axis, studs) => english[axis] + ' ' + studs + ' studs')
     .replace('横 × 縦 · 厚さ ', 'Width × height · Thickness ')

@@ -57,7 +57,7 @@ try{
       const response=await fetch(origin+'/beta/?verify='+version,{signal:AbortSignal.timeout(10000),cache:'no-store'});
       return response.ok&&(await response.text())===betaPage;
     },'published beta for '+version,180000);
-    for(const file of ['index.html','beta/technic.js','beta/technic.css','typography.css','guide.html','en.html','guide.css','sitemap.xml','changelog.html','changelog.css','history-dialog.js','history-dialog.css','formats.js','app.js','core.js','settings.js','split.js','split-panel.js','split-preview.js','language.js','export-worker.js','solid.js','style.css','assets/corner.stl','assets/edge.stl','assets/center.stl','assets/v2/corner.stl','assets/v2/edge.stl','assets/v2/center.stl','assets/v3/corner.stl','assets/v3/edge.stl','assets/v3/center.stl','vendor/manifold.wasm']){
+    for(const file of ['index.html','beta/technic.js','beta/technic.css','beta/technic-assets.js','beta/assembly.js','beta/assembly-solid.js','beta/assets/MetaFillet.stl','typography.css','guide.html','en.html','guide.css','sitemap.xml','changelog.html','changelog.css','history-dialog.js','history-dialog.css','formats.js','app.js','core.js','settings.js','split.js','split-panel.js','split-preview.js','language.js','export-worker.js','solid.js','style.css','assets/corner.stl','assets/edge.stl','assets/center.stl','assets/v2/corner.stl','assets/v2/edge.stl','assets/v2/center.stl','assets/v3/corner.stl','assets/v3/edge.stl','assets/v3/center.stl','vendor/manifold.wasm']){
       const response=await fetch(origin+'/'+file+'?v='+version,{signal:AbortSignal.timeout(15000),cache:'no-store'});
       assert.equal(response.status,200,'published '+file);
       const digest=buffer=>createHash('sha256').update(buffer).digest('hex');
@@ -580,7 +580,7 @@ try{
   assert.equal(await evaluate("document.querySelector('#beam-size').textContent"),'47.8 × 7.8 × 6 mm');
   await click('#beam-export');
   await poll(()=>evaluate("window.__lastFilename==='Tileform_Technic_Beam_6-holes_5mm_6mm.stl' && Boolean(window.__lastExport)"),'beam STL download');
-  const beamMesh = await evaluate(`(async()=>{
+  const exportedMesh = () => evaluate(`(async()=>{
     const view = new DataView(await window.__lastExport.arrayBuffer());
     const triangles = view.getUint32(80,true), vertices = new Set(), edges = new Map();
     const min = [Infinity,Infinity,Infinity], max = [-Infinity,-Infinity,-Infinity];
@@ -603,7 +603,7 @@ try{
       euler: vertices.size-edges.size+triangles
     };
   })()`);
-  assert.deepEqual(beamMesh,{dimensions:[47.8,7.8,6],closed:true,euler:2-2*6});
+  assert.deepEqual(await exportedMesh(),{dimensions:[47.8,7.8,6],closed:true,euler:2-2*6});
   const presetPreviews = new Set();
   for (const shape of ['two-rounded','one-rounded','square']) {
     const filename = `technic-1l-${shape}-v1.0.0.stl`;
@@ -624,12 +624,66 @@ try{
     assert.equal(hash,createHash('sha256').update(readFileSync(join(root,'beta/assets',filename))).digest('hex'));
   }
   assert.equal(presetPreviews.size,3);
+
+  await click('#technic-assembly>summary');
+  const filletCount = () => evaluate("document.querySelectorAll('.maker-fillet').length");
+  const placedShape = index => evaluate(`document.querySelector('[data-cell="${index}"] .maker-piece').dataset.shape`);
+  assert.equal(await filletCount(),1);
+  const originalFilletPosition = await evaluate("document.querySelector('.maker-fillet').style.left");
+  await click('[data-cell="31"]');
+  assert.equal(await placedShape(31),'square');
+  assert.equal(await filletCount(),1);
+  assert.notEqual(await evaluate("document.querySelector('.maker-fillet').style.left"),originalFilletPosition);
+  await setField('maker-shape','two-rounded');
+  await click('#maker-change');
+  assert.equal(await placedShape(31),'two-rounded');
+  await click('#maker-rotate');
+  assert.equal(await evaluate("document.querySelector('[data-cell=\"31\"] .maker-piece').style.transform"),'rotate(90deg)');
+  assert.equal(await filletCount(),0);
+  await click('#maker-move');
+  await click('[data-cell="32"]');
+  assert.equal(await placedShape(31),'');
+  assert.equal(await placedShape(32),'two-rounded');
+  assert.equal(await filletCount(),2);
+  await click('#maker-delete');
+  assert.equal(await placedShape(32),'');
+  await click('#maker-undo');
+  assert.equal(await placedShape(32),'two-rounded');
+  await click('#maker-line');
+  assert.equal(await filletCount(),0);
+  await click('#maker-l');
+  await click('#maker-export');
+  await poll(()=>evaluate("window.__lastFilename==='Tileform_Technic_Assembly.stl'"),'assembled part STL');
+  assert.deepEqual(await exportedMesh(),{dimensions:[23.8,15.8,7.8],closed:true,euler:2-2*4});
+  const exportedFillet = await evaluate(`(async()=>{
+    const view = new DataView(await window.__lastExport.arrayBuffer()), x = 28.1, y = -27.9;
+    for (let face=0;face<view.getUint32(80,true);face++) {
+      const start = 84+face*50;
+      if (view.getFloat32(start+8,true)<.99 || view.getFloat32(start+20,true)<7.79) continue;
+      const sides = [0,1,2].map(index=>{
+        const a = start+12+index*12, b = start+12+((index+1)%3)*12;
+        const ax = view.getFloat32(a,true), ay = view.getFloat32(a+4,true);
+        return (view.getFloat32(b,true)-ax)*(y-ay)-(view.getFloat32(b+4,true)-ay)*(x-ax);
+      });
+      if (sides.every(side=>side>=0)) return true;
+    }
+    return false;
+  })()`);
+  assert.equal(exportedFillet,true,'STL covers the inside fillet beyond the adjoining part edges');
+  await click('[data-cell="0"]');
+  await click('#maker-export');
+  await poll(()=>evaluate("document.querySelector('#maker-status').textContent.includes('ひとつにつながる')"),'disconnected assembly feedback');
+  await click('#maker-undo');
+
   await click('#language-toggle');
   assert.equal(await evaluate("document.querySelector('#normal-link').textContent"),'Back to the standard version');
   assert.deepEqual(await standardSettings(),standardBeforeBeta);
   await click('#language-toggle');
   await reloadReady('beta settings reloaded');
   assert.deepEqual(await counts(),[['5,4',4]]);
+  assert.equal(await filletCount(),1);
+  assert.equal(await placedShape(0),'');
+  assert.equal(await placedShape(40),'square');
   assert.equal(await evaluate("document.querySelector('#beam-part').value"),'square');
   await setField('beam-part','custom');
   assert.equal(await evaluate("document.querySelector('#beam-form fieldset').disabled"),false);
@@ -638,7 +692,7 @@ try{
   await poll(()=>evaluate("Boolean(document.querySelector('#beta-link')) && !document.querySelector('#export')?.disabled"),'standard app from beta');
   assert.deepEqual(await standardSettings(),standardBeforeBeta);
   assert.deepEqual(await counts(),[['3,4',1],['2,4',1],['5,4',3]]);
-  console.log('Beta browser checks passed: navigation, four 5×4 pieces from 10×8, manual split and undo, isolated settings, custom and three preset Technic STLs');
+  console.log('Beta browser checks passed: navigation, four 5×4 pieces from 10×8, manual split and undo, isolated settings, custom and preset Technic STLs, assembly editing and automatic inside fillets');
 
   await evaluate("localStorage.setItem('tileform.settings.v1','broken JSON')");
   await reloadReady('corrupt settings fallback');

@@ -1,12 +1,11 @@
 import {binarySTL, PITCH} from '../core.js?v=1.9.14';
 import {browserSettings} from '../settings.js?v=1.9.14-beta.1';
 
+import {loadTechnicSTL, partWidth as width, presets} from './technic-assets.js';
+
 const storage = browserSettings(true);
 const key = 'tileform.beam.v1';
 const partKey = 'tileform.beam.part.v1';
-const width = 7.8;
-const presets = new Map(['two-rounded','one-rounded','square'].map(shape => [shape, `technic-1l-${shape}-v1.0.0.stl`]));
-const presetBuffers = new Map();
 const form = document.querySelector('#beam-form');
 const part = document.querySelector('#beam-part');
 const dimensions = form.querySelector('fieldset');
@@ -48,24 +47,6 @@ function drawPreview({holes, diameter, length}) {
   context.fill('evenodd');
 }
 
-async function loadPreset(filename) {
-  if (!presetBuffers.has(filename)) {
-    const request = fetch(new URL(`./assets/${filename}`, import.meta.url)).then(async response => {
-      if (!response.ok) throw Error(`Could not load ${filename}`);
-      const buffer = await response.arrayBuffer();
-      if (buffer.byteLength < 84 || buffer.byteLength !== 84 + new DataView(buffer).getUint32(80,true) * 50) {
-        throw Error(`Invalid STL: ${filename}`);
-      }
-      return buffer;
-    }).catch(error => {
-      presetBuffers.delete(filename);
-      throw error;
-    });
-    presetBuffers.set(filename, request);
-  }
-  return presetBuffers.get(filename);
-}
-
 function drawPreset(buffer) {
   if (!context) return;
   const view = new DataView(buffer);
@@ -100,7 +81,7 @@ function render() {
   if (preset) {
     size.textContent = '7.8 × 7.8 × 7.8 mm';
     download.disabled = exporting;
-    loadPreset(preset).then(buffer => {
+    loadTechnicSTL(preset).then(buffer => {
       if (presets.get(part.value) === preset) drawPreset(buffer);
     }).catch(() => {
       if (presets.get(part.value) === preset && !exporting) status.textContent = '1L パーツを読み込めませんでした。STLのダウンロードで再試行できます。';
@@ -160,7 +141,7 @@ form.addEventListener('submit', async event => {
   exporting = download.disabled = true;
   status.textContent = 'ビームを作成中…';
   try {
-    const buffer = beam.preset ? await loadPreset(beam.preset) : await makeBeam(beam);
+    const buffer = beam.preset ? await loadTechnicSTL(beam.preset) : await makeBeam(beam);
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([buffer], {type: 'model/stl'}));
     link.download = beam.preset || `Tileform_Technic_Beam_${beam.holes}-holes_${beam.diameter}mm_${beam.thickness}mm.stl`;
