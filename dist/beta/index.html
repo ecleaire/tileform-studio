@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>テクニックパーツ設計 | Tileform Studio Beta</title>
   <meta name="description" content="テクニック用ビームを設計し、1Lパーツを組み立ててSTLで書き出せます。">
-  <link rel="stylesheet" href="./beta/technic.css?v=7">
+  <link rel="stylesheet" href="./beta/technic.css?v=8">
   <script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script>
 </head>
 <body class="technic-site">
@@ -19,19 +19,19 @@
 <section id="technic-assembly">
   <h2>テクニックパーツを組み立てる</h2>
   <div class="assembly-editor">
-    <p>形を選び、作業面の空きマスをクリックして置きます。置いたパーツを選ぶと回転・移動できます。</p>
+    <p>形を選んで空きマスをクリックすると追加できます。同じ形をもう一度選ぶと、パーツを移動できます。</p>
     <figure class="assembly-view">
-      <figcaption>3Dビュー <small>パーツをドラッグで移動 · 背景をドラッグで回転</small></figcaption>
+      <figcaption><span id="maker-mode" role="status">移動モード</span> · 3Dビュー <small>パーツをドラッグで移動 · 背景をドラッグで回転</small></figcaption>
       <div id="maker-view"></div>
       <div class="camera-tools"><button type="button" id="maker-volume">175 × 175 × 175 mm</button><button type="button" id="maker-iso">斜めから</button><button type="button" id="maker-top">真上から</button></div>
       <p role="status" id="maker-view-status"></p>
     </figure>
     <div class="tool-controls maker-inspector">
       <fieldset class="shape-palette"><legend>追加する形状</legend>
-        <label><input type="radio" name="maker-shape" value="square" checked><span class="shape-icon maker-piece" data-shape="square" aria-hidden="true"></span><span>1L 角型</span></label>
-        <label><input type="radio" name="maker-shape" value="one-rounded"><span class="shape-icon maker-piece" data-shape="one-rounded" aria-hidden="true"></span><span>1L 片端丸型</span></label>
-        <label><input type="radio" name="maker-shape" value="two-rounded"><span class="shape-icon maker-piece" data-shape="two-rounded" aria-hidden="true"></span><span>1L 両端丸型</span></label>
-        <label><input type="radio" name="maker-shape" value="beam"><span class="beam-icon" aria-hidden="true"></span><span>直線ビーム</span></label>
+        <button type="button" name="maker-shape" value="square" aria-pressed="false"><span class="shape-icon maker-piece" data-shape="square" aria-hidden="true"></span><span>1L 角型</span></button>
+        <button type="button" name="maker-shape" value="one-rounded" aria-pressed="false"><span class="shape-icon maker-piece" data-shape="one-rounded" aria-hidden="true"></span><span>1L 片端丸型</span></button>
+        <button type="button" name="maker-shape" value="two-rounded" aria-pressed="false"><span class="shape-icon maker-piece" data-shape="two-rounded" aria-hidden="true"></span><span>1L 両端丸型</span></button>
+        <button type="button" name="maker-shape" value="beam" aria-pressed="false"><span class="beam-icon" aria-hidden="true"></span><span>直線ビーム</span></button>
       </fieldset>
       <div id="beam-options" hidden>
         <div role="tablist" aria-label="直線ビーム"><button type="button" role="tab" id="length-tab" aria-controls="length-panel" aria-selected="true">長さ・寸法</button><button type="button" role="tab" id="direction-tab" aria-controls="direction-panel" aria-selected="false">配置方向</button></div>
@@ -66,9 +66,9 @@
 </main>
 <script type="module">
 import {browserSettings} from './settings.js?v=1.9.14-beta.1';
-import {setupLanguage} from './language.js?v=1.9.14-beta.7';
+import {setupLanguage} from './language.js?v=1.9.14-beta.8';
 setupLanguage(() => {}, browserSettings(true));
 </script>
-<script type="module" src="./beta/assembly.js?v=3"></script>
+<script type="module" src="./beta/assembly.js?v=4"></script>
 </body>
 </html>

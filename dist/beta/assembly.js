@@ -54,6 +54,8 @@ grid.append(...buttons);
 
 function render() {
   refreshView();
+  for (const button of palette) button.setAttribute('aria-pressed',String(activeShape===button.value));
+  get('mode').textContent = activeShape ? '追加モード' : '移動モード';
   showBeamOptions();
   for (const button of buttons) {
     const index = Number(button.dataset.cell), piece = cells.get(index);
@@ -68,7 +70,7 @@ function render() {
     marker.style.transform = `rotate(${(piece?.turn ?? 0)*90}deg)`;
   }
   for (const id of ['change','rotate','move','delete']) get(id).disabled = !cells.has(selected);
-  get('change').disabled = !cells.has(selected) || tool()==='beam' || Boolean(cells.get(selected)?.beam);
+  get('change').disabled = !activeShape || !cells.has(selected) || activeShape==='beam' || Boolean(cells.get(selected)?.beam);
   get('move').setAttribute('aria-pressed',String(moving));
   get('undo').disabled = !history.length;
   get('clear').disabled = !cells.size;
@@ -118,7 +120,8 @@ function edit(next, nextSelection = selected) {
   save();
 }
 
-const tool = () => document.querySelector('[name="maker-shape"]:checked').value;
+let activeShape = null;
+const palette = [...document.querySelectorAll('[name="maker-shape"]')];
 const beamInput = name => document.querySelector('#beam-'+name);
 const steps = [[1,0],[0,1],[-1,0],[0,-1]];
 
@@ -136,15 +139,16 @@ document.querySelector('#length-tab').onclick = () => dimensionTab(true);
 document.querySelector('#direction-tab').onclick = () => dimensionTab(false);
 
 function showBeamOptions() {
-  const enabled = tool()==='beam';
+  const enabled = activeShape==='beam' || (!activeShape && Boolean(cells.get(selected)?.beam));
   beamInput('options').hidden = !enabled;
   beamInput('apply').hidden = !enabled || !cells.get(selected)?.beam;
   const count = beamInput('holes');
   beamInput('length').textContent = count.validity.valid ? ((count.valueAsNumber-1)*8+7.8)+' mm' : '';
 }
 beamInput('holes').oninput = showBeamOptions;
-document.querySelectorAll('[name="maker-shape"]').forEach(input=>input.onchange=()=>{
-  if (tool() === 'beam') selected = null;
+palette.forEach(button=>button.onclick=()=>{
+  activeShape = activeShape===button.value ? null : button.value;
+  if (!activeShape || activeShape === 'beam') selected = null;
   moving = false;
   dimensionTab(true);
   status.textContent = '';
@@ -157,7 +161,6 @@ function readBeam() {
   return {length,diameter,thickness,direction:Number(beamInput('direction').value)};
 }
 function loadBeam(parts) {
-  document.querySelector('[name="maker-shape"][value="beam"]').checked = true;
   beamInput('holes').value = parts.length;
   for (const name of ['diameter','thickness','direction']) beamInput(name).value = parts[0][name];
   dimensionTab(true);
@@ -218,10 +221,12 @@ function selectCell(index) {
     if (group.length) loadBeam(group);
     status.textContent = '';
     render();
-  } else if (tool()==='beam') {
+  } else if (activeShape==='beam') {
     placeBeam(x,y,readBeam());
+  } else if (!activeShape) {
+    if (cells.has(selected)) movePart(selected,index);
   } else {
-    edit(new Map(cells).set(index,{x,y,shape:document.querySelector('[name="maker-shape"]:checked').value,turn:0}),index);
+    edit(new Map(cells).set(index,{x,y,shape:activeShape,turn:0}),index);
   }
 }
 
@@ -236,7 +241,7 @@ grid.addEventListener('keydown', event => {
     buttons[focusCell].focus();
   }
 });
-get('change').onclick = () => edit(new Map(cells).set(selected,{...cells.get(selected),shape:document.querySelector('[name="maker-shape"]:checked').value}));
+get('change').onclick = () => edit(new Map(cells).set(selected,{...cells.get(selected),shape:activeShape}));
 get('rotate').onclick = () => {
   const piece = cells.get(selected);
   const group = groupOf(piece);
@@ -249,6 +254,7 @@ get('rotate').onclick = () => {
   edit(new Map(cells).set(selected,{...piece,turn:(piece.turn+1)%4}));
 };
 get('move').onclick = () => {
+  activeShape = null;
   moving = !moving;
   status.textContent = moving ? '移動先の空きマスを選んでください。' : '';
   render();
@@ -303,12 +309,12 @@ download.onclick = async () => {
 render();
 
 // Keep grid editing available while the 3D renderer starts.
-import('./assembly-view.js?v=2').then(({createView}) => {
+import('./assembly-view.js?v=3').then(({createView}) => {
   const update = createView(document.querySelector('#maker-view'),selectCell,(source,target)=>{
     const group = groupOf(cells.get(source));
     if (group.length) loadBeam(group);
     movePart(source,target);
-  });
+  },()=>!activeShape);
   refreshView = () => update(cells,selected);
   refreshView();
 }).catch(() => {

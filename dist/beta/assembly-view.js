@@ -4,7 +4,7 @@ import {parseSTL, PITCH} from '../core.js?v=1.9.14';
 import {workspaceSize, boardSize, cellKey, insideCorners, pieceMesh, filletMesh, filletFile} from './assembly-solid.js?v=3';
 import {loadTechnicSTL, presets} from './technic-assets.js';
 
-export function createView(host,selectCell,movePart) {
+export function createView(host,selectCell,movePart,canMove) {
   const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   host.append(renderer.domElement);
@@ -91,7 +91,7 @@ export function createView(host,selectCell,movePart) {
     event.stopImmediatePropagation();
   },true);
   canvas.addEventListener('pointermove',event=>{
-    if (!drag || drag.id!==event.pointerId) return;
+    if (!drag || drag.id!==event.pointerId || !canMove()) return;
     const offset = dragOffset(event);
     if (offset) for (const mesh of drag.meshes) mesh.position.set(offset[0]*PITCH,-offset[1]*PITCH,0);
     draw();
@@ -107,7 +107,7 @@ export function createView(host,selectCell,movePart) {
     event.stopImmediatePropagation();
     if (event.type!=='pointerup') return;
     if (click) return selectCell(source);
-    if (!offset) return;
+    if (!offset || !canMove()) return;
     const x=source%boardSize+offset[0], y=Math.floor(source/boardSize)+offset[1];
     if (x>=0 && x<boardSize && y>=0 && y<boardSize) movePart(source,cellKey(x,y));
   }

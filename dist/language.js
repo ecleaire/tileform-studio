@@ -1,4 +1,8 @@
 const english = {
+  "移動モード": "Move mode",
+  "追加モード": "Add mode",
+  "形を選んで空きマスをクリックすると追加できます。同じ形をもう一度選ぶと、パーツを移動できます。": "Choose a shape and click empty cells to add parts. Choose the same shape again to move parts.",
+
   "パーツをドラッグで移動 · 背景をドラッグで回転": "Drag a part to move it · Drag the background to orbit",
   "形を選び、作業面の空きマスをクリックして置きます。置いたパーツを選ぶと回転・移動できます。": "Choose a shape, then click an empty cell on the workplane to place it. Select a part to rotate or move it.",
   "長さ・寸法": "Length and size",

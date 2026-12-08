@@ -299,10 +299,9 @@ button:disabled { opacity: .5; cursor: default; }
 .maker-inspector { padding: 15px; border: 1px solid var(--line); border-width: 1px 0 0 1px; }
 .shape-palette { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding: 0; border: 0; margin: 0 0 12px; gap: 4px; }
 .shape-palette legend { margin-bottom: 7px; font-weight: 700; }
-.shape-palette label { position: relative; display: grid; justify-items: center; gap: 4px; padding: 7px 2px; border: 2px solid #d8dfeb; border-radius: 7px; font-size: 12px; cursor: pointer; text-align: center; }
-.shape-palette input { position: absolute; opacity: 0; inset: 0; margin: 0; height: 100%; width: 100%; cursor: pointer; }
-.shape-palette label:has(:checked) { border-color: #465587; background: #f1f2fa; }
-.shape-palette label:has(:focus-visible) { outline: 2px solid #15214a; outline-offset: 2px; }
+.shape-palette button { background: white; color: var(--ink); position: relative; display: grid; justify-items: center; gap: 4px; padding: 7px 2px; border: 2px solid #d8dfeb; border-radius: 7px; font-size: 12px; cursor: pointer; text-align: center; }
+.shape-palette button[aria-pressed="true"] { border-color: #465587; background: #f1f2fa; }
+.shape-palette button:focus-visible { outline: 2px solid #15214a; outline-offset: 2px; }
 .shape-icon { width: 32px; height: 32px; }
 .plan-view summary { padding: 4px 0; font-weight: 650; }
 @media(max-width:700px) {

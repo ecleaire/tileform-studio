@@ -571,6 +571,11 @@ try{
   await setField('beam-holes','6');
   await click('#beam-apply');
   assert.equal(await evaluate("document.querySelectorAll('.maker-cell .maker-piece:not([hidden])').length"),6);
+  await click('[name="maker-shape"][value="beam"]');
+  assert.equal(await evaluate("document.querySelectorAll('[name=maker-shape][aria-pressed=true]').length"),0);
+  assert.equal(await evaluate("document.querySelector('#maker-mode').textContent"),'移動モード');
+  await click('[data-cell="0"]');
+  assert.equal(await evaluate("document.querySelector('[data-cell=\"0\"] .maker-piece').hidden"),true);
   // Grab the second hole and move the entire beam two rows.
   const grab = await screenPoint(16,-24), drop = await screenPoint(16,-40);
   await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...grab});
