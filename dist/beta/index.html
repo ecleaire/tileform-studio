@@ -1,87 +1,22 @@
 <!doctype html>
 <html lang="ja" data-beta>
-<head><meta charset="utf-8"><base href="../"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f5f4f0"><title>タイル分割・テクニックパーツ設計ベータ | Tileform Studio</title><meta name="description" content="タイルの分割と、LEGO®テクニックの丸ピン向けビームの設計・STL書き出しができるベータ版です。"><link rel="canonical" href="https://ecleaire.github.io/tileform-studio/beta/"><meta property="og:type" content="website"><meta property="og:title" content="タイル分割・テクニックパーツ設計ベータ | Tileform Studio"><meta property="og:description" content="タイル分割とテクニック用ビーム設計のベータ版です。"><meta property="og:url" content="https://ecleaire.github.io/tileform-studio/beta/"><meta property="og:locale" content="ja_JP"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23272925'/%3E%3Cpath d='M8 8h7v7H8zm9 0h7v7h-7zM8 17h7v7H8zm9 0h7v7h-7z' fill='%23e6a364'/%3E%3C/svg%3E"><link rel="stylesheet" href="./style.css?v=1.9.14-beta.1"><script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script><link rel="stylesheet" href="./history-dialog.css?v=1.9.14"><link rel="stylesheet" href="./typography.css?v=1.9.14"><link rel="stylesheet" href="./beta/technic.css?v=3"></head>
-<body>
-<header class="header"><a class="brand" href="./" aria-label="Tileform ホーム"><span class="brand-symbol"><i></i><i></i><i></i><i></i></span>TILEFORM<span class="brand-meta"><span class="beta">BETA</span><span class="brand-version" aria-label="バージョン 1.9.14">v1.9.14</span></span></a><div class="header-actions"><button type="button" id="language-toggle" class="text-button" aria-label="Switch to English">EN</button><button class="text-button" id="help-open"><span class="help-icon">?</span>使い方</button></div></header>
-<nav class="edition-nav" aria-label="Tileform Studio"><a id="normal-link" href="./">通常版に戻る</a></nav>
-<main class="workspace">
-<aside class="inspector">
-<section class="control-section"><div class="section-heading"><h1 class="step-heading"><span class="step-number">01</span>サイズを決める</h1></div><div class="dimension-controls"><div class="dimension-field"><label for="rows">縦 <span>ROWS</span></label><div class="stepper"><button data-axis="rows" data-delta="-1" aria-label="縦を1減らす">−</button><input type="number" id="rows" value="2" min="2" max="32" step="1" inputmode="numeric" aria-label="縦のマス数"><button data-axis="rows" data-delta="1" aria-label="縦を1増やす">＋</button></div></div><div class="multiply">×</div><div class="dimension-field"><label for="cols">横 <span>COLUMNS</span></label><div class="stepper"><button data-axis="cols" data-delta="-1" aria-label="横を1減らす">−</button><input type="number" id="cols" value="4" min="2" max="32" step="1" inputmode="numeric" aria-label="横のマス数"><button data-axis="cols" data-delta="1" aria-label="横を1増やす">＋</button></div></div></div><div class="presets"><span>プリセット</span><button data-size="2,4" class="active">2 × 4</button><button data-size="4,6">4 × 6</button><button data-size="6,6">6 × 6</button></div><p id="input-error" class="field-error" role="alert"></p></section>
-<details id="split-panel">
-  <summary>タイルを分割 <span class="split-early-badge">先行機能</span> <span id="split-summary-count" hidden></span></summary>
-  <fieldset id="split-fieldset">
-    <legend class="split-visually-hidden">分割設定</legend>
-    <p class="split-early-note">分割機能は試験公開中です。今後、操作や表示が変わることがあります。</p>
-    <section class="split-stage" aria-labelledby="split-piece-heading">
-      <h3 id="split-piece-heading">分割する範囲</h3>
-      <div id="split-picker" hidden><label for="split-piece">分割するピース</label><select id="split-piece"></select></div>
-      <p id="split-selected-size"></p>
-      <div id="split-overview"><div id="split-map" aria-label="ピースの配置" role="group"></div></div>
-      <p id="split-too-small" hidden>このピースは分割できません。分割後も各辺に2マス以上必要です。</p>
-    </section>
-    <section class="split-stage" id="split-method" aria-labelledby="split-method-heading">
-      <h3 id="split-method-heading">分割方法</h3>
-      <div id="split-mode" role="group" aria-labelledby="split-method-heading">
-        <button type="button" data-method="suggestions" aria-controls="split-suggestions" aria-pressed="true">候補</button>
-        <button type="button" data-method="counts" aria-controls="split-count-editor" aria-pressed="false">数で分割</button>
-        <button type="button" data-method="boundary" aria-controls="split-manual" aria-pressed="false">線で分割</button>
-      </div>
-      <div id="split-suggestions" aria-label="分割候補" role="group">
-        <button type="button" id="split-fit-plate" hidden><strong>造形範囲に合わせる</strong><span class="split-candidate-size"></span></button>
-        <button type="button" data-split-counts="2,1"><strong>左右に2分割</strong><span class="split-candidate-size"></span></button>
-        <button type="button" data-split-counts="3,1"><strong>左右に3分割</strong><span class="split-candidate-size"></span></button>
-        <button type="button" data-split-counts="1,2"><strong>上下に2分割</strong><span class="split-candidate-size"></span></button>
-        <button type="button" data-split-counts="2,2"><strong>縦横に2分割</strong><span class="split-candidate-size"></span></button>
-      </div>
-      <p id="split-plate-message" class="split-hint" hidden>選択中のピースを造形範囲に収める均等分割はありません。</p>
-      <div id="split-count-editor" hidden>
-        <p class="split-hint">分けたい方向に、できあがるピースの数を入力します。</p>
-        <div id="split-counts">
-          <div>
-            <label for="split-across">横の分割数</label>
-            <div class="split-count-stepper">
-              <button type="button" data-count="across" data-step="-1" aria-label="横の分割数を減らす">−</button>
-              <input type="number" id="split-across" min="1" value="1" step="1" inputmode="numeric">
-              <button type="button" data-count="across" data-step="1" aria-label="横の分割数を増やす">＋</button>
-            </div>
-          </div>
-          <div>
-            <label for="split-down">縦の分割数</label>
-            <div class="split-count-stepper">
-              <button type="button" data-count="down" data-step="-1" aria-label="縦の分割数を減らす">−</button>
-              <input type="number" id="split-down" min="1" value="1" step="1" inputmode="numeric">
-              <button type="button" data-count="down" data-step="1" aria-label="縦の分割数を増やす">＋</button>
-            </div>
-          </div>
-        </div>
-        <p id="split-count-limits"></p>
-      </div>
-      <div id="split-manual" hidden>
-        <label for="split-axis">切る方向</label>
-        <select id="split-axis"><option value="x">左右に分ける</option><option value="y">上下に分ける</option></select>
-        <p id="split-boundary-hint"></p>
-        <div id="split-cut-map"></div>
-        <div id="split-boundaries"></div>
-      </div>
-      <div class="split-result" id="split-result" hidden>
-        <p id="split-preview-label">確定するとできるピース（横 × 縦）</p>
-        <ul id="split-preview" aria-labelledby="split-preview-label" aria-live="polite"></ul>
-        <div class="split-actions" id="split-draft-actions">
-          <button type="button" id="split-confirm" disabled>分割を確定</button>
-          <button type="button" id="split-clear">分割案を消す</button>
-        </div>
-      </div>
-    </section>
-    <div class="split-actions" id="split-history-actions" hidden>
-      <button type="button" id="split-undo">1手戻す</button>
-      <button type="button" id="split-restart">分割をやり直す</button>
-    </div>
-    <p id="split-message" role="status"></p>
-    <button type="button" id="split-go-to-print" hidden>ピース別のSTLへ ↓</button>
-  </fieldset>
-</details>
-<details id="technic" class="control-section collapsible-section">
-  <summary class="section-heading"><h2>テクニック用ビームを作る</h2><span class="collapse-chevron" aria-hidden="true"></span></summary>
+<head>
+  <meta charset="utf-8">
+  <base href="../">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>テクニックパーツ設計 | Tileform Studio Beta</title>
+  <meta name="description" content="テクニック用ビームを設計し、1Lパーツを組み立ててSTLで書き出せます。">
+  <link rel="stylesheet" href="./beta/technic.css?v=4">
+</head>
+<body class="technic-site">
+<header class="technic-header">
+  <h1>TILEFORM <small>Technic Beta</small></h1>
+  <nav><a id="normal-link" href="./">通常版に戻る</a>
+    <button type="button" id="language-toggle" aria-label="Switch to English">EN</button></nav>
+</header>
+<main class="technic-workspace">
+<section id="technic">
+  <h2>テクニック用ビームを作る</h2>
   <form id="beam-form">
     <p>LEGO®テクニックの丸ピン向けのパーツです。直線ビームの穴間隔は8 mmです。</p>
     <label class="beam-part" for="beam-part">パーツ形状
@@ -93,7 +28,7 @@
       </select>
     </label>
     <fieldset class="beam-fields">
-      <legend class="split-visually-hidden">ビームの寸法</legend>
+      <legend class="visually-hidden">ビームの寸法</legend>
       <label for="beam-holes">穴の数<input type="number" id="beam-holes" name="holes" min="2" max="16" step="1" value="5" required inputmode="numeric"><small>2–16</small></label>
       <label for="beam-diameter">穴径 (mm)<input type="number" id="beam-diameter" name="diameter" min="4" max="5.6" step="0.1" value="4.8" required inputmode="decimal"><small>4–5.6</small></label>
       <label for="beam-thickness">厚さ (mm)<input type="number" id="beam-thickness" name="thickness" min="2" max="12" step="0.1" value="7.8" required inputmode="decimal"><small>2–12</small></label>
@@ -104,9 +39,9 @@
     <p id="beam-status" role="status"></p>
     <p>実物との嵌合は試し刷りで確認してください。</p>
   </form>
-</details>
-<details id="technic-assembly" class="control-section collapsible-section">
-  <summary class="section-heading"><h2>テクニックパーツを組み立てる</h2><span class="collapse-chevron" aria-hidden="true"></span></summary>
+</section>
+<section id="technic-assembly">
+  <h2>テクニックパーツを組み立てる</h2>
   <div class="assembly-editor">
     <p>空きマスを選ぶとパーツを追加できます。内側の角にはフィレットが自動で入ります。</p>
     <label for="maker-shape">追加する形状</label>
@@ -131,58 +66,9 @@
     <button type="button" id="maker-export" class="secondary-button" disabled>組み立てたパーツのSTLをダウンロード</button>
     <p id="maker-status" role="status"></p>
   </div>
-</details>
-<details id="advanced-settings" class="control-section collapsible-section advanced-settings">
-<summary class="section-heading"><h2>詳細設定</h2><span class="collapse-chevron" aria-hidden="true"></span></summary>
-<div class="advanced-settings-content">
-<details id="dimension-details" class="collapsible-section dimension-details">
-<summary class="section-heading">配置ピッチ・仕上がり寸法<span class="collapse-chevron" aria-hidden="true"></span></summary>
-<p class="unit-tag dimension-pitch">配置ピッチ 8 mm</p>
-<div class="size-result"><strong id="size-mm"><span>横 4マス, 31.2 mm</span><span>縦 2マス, 15.2 mm</span></strong></div><p class="minor" id="size-note">横 × 縦 · 厚さ 3.12 mm</p>
-</details>
-<section class="control-section model-section"><details class="collapsible-section"><summary class="section-heading"><h2>モデルを選ぶ</h2><span class="collapse-chevron" aria-hidden="true"></span></summary><label class="plate-preset-label" for="model-version">パーツのバージョン</label><select id="model-version"><option value="v4" selected>v4（初期設定）</option><option value="v3.2">v3.2（旧v3系）</option><option value="v2">v2（外周削減なし）</option></select><p id="model-version-note" class="plate-note"></p></details></section>
-<section class="control-section plate-section"><details class="collapsible-section"><summary class="section-heading"><h2>造形範囲を決める</h2><span class="collapse-summary-end"><span class="unit-tag">横 × 縦</span><span class="collapse-chevron" aria-hidden="true"></span></span></summary>
-<label class="plate-preset-label" for="plate-preset">プリンター / ビルドプレート</label><select id="plate-preset"></select>
-<div class="plate-inputs"><label for="plate-width">横 <span>mm</span><input id="plate-width" type="number" min="16" max="1000" step="any" value="180" inputmode="decimal"></label><span>×</span><label for="plate-depth">縦 <span>mm</span><input id="plate-depth" type="number" min="16" max="1000" step="any" value="180" inputmode="decimal"></label></div>
-<button type="button" id="plate-max" class="secondary-button">造形範囲に収まる最大サイズにする</button><p id="plate-error" class="field-error" role="alert"></p><p id="plate-capacity" class="plate-capacity"></p><p id="plate-status" class="plate-status" role="status" aria-live="polite"></p><p class="plate-note">床の枠は造形範囲、内側のグリッドは8 mm単位で収まる範囲です。ブリムや機種固有の除外領域は含みません。タイルは各辺32マスまで。</p></details></section>
-<section class="control-section"><details class="collapsible-section"><summary class="section-heading"><h2>見え方を変える</h2><span class="collapse-chevron" aria-hidden="true"></span></summary><div class="switch-row"><div><label for="relief-toggle">凹凸をくっきり表示</label><p><span class="copy-line">くぼみと段差を強調。</span><span class="copy-line">STLには影響しません。</span></p></div><input id="relief-toggle" class="switch" type="checkbox" checked></div><div class="switch-row"><div><label for="color-toggle">パーツを色分け</label></div><input id="color-toggle" class="switch" type="checkbox"></div><div class="model-color-controls"><label for="model-color">モデルの色</label><div class="color-presets" role="group" aria-label="単色プリセット">
-<button type="button" data-color="#adb4bc" style="--swatch:#adb4bc" aria-label="グレー" title="グレー"></button><button type="button" data-color="#f2f0e9" style="--swatch:#f2f0e9" aria-label="アイボリー" title="アイボリー"></button><button type="button" data-color="#555a60" style="--swatch:#555a60" aria-label="チャコール" title="チャコール"></button><button type="button" data-color="#81a9cb" style="--swatch:#81a9cb" aria-label="ブルー" title="ブルー"></button><button type="button" data-color="#a6bba6" style="--swatch:#a6bba6" aria-label="セージ" title="セージ"></button><button type="button" data-color="#cd947e" style="--swatch:#cd947e" aria-label="テラコッタ" title="テラコッタ"></button></div>
-<div class="color-picker-row"><input type="color" id="model-color" value="#adb4bc" aria-label="カラーパレット"><label for="model-color-hex">HEX<input type="text" id="model-color-hex" value="#ADB4BC" spellcheck="false" autocapitalize="characters" maxlength="7" aria-describedby="color-error"></label></div>
-<div class="rgb-inputs"><label>R<input type="number" id="color-r" min="0" max="255" step="1" value="173" inputmode="numeric" aria-describedby="color-error"></label><label>G<input type="number" id="color-g" min="0" max="255" step="1" value="180" inputmode="numeric" aria-describedby="color-error"></label><label>B<input type="number" id="color-b" min="0" max="255" step="1" value="188" inputmode="numeric" aria-describedby="color-error"></label></div><p id="color-error" class="field-error" role="alert"></p><p class="color-note">色分けON時はパーツごとの色を優先し、OFFにすると選んだ単色を表示します。STLには色は含まれません。</p></div><div class="switch-row"><div><label for="explode-toggle">パーツを離して表示</label><p>出力時は隙間なく一体化</p></div><input id="explode-toggle" class="switch" type="checkbox"></div></details></section>
-</div></details>
-<div class="export-section"><div class="section-heading"><h2 class="step-heading"><span class="step-number">02</span>プリントへ進む</h2></div>    <section class="split-stage" id="split-output" hidden aria-labelledby="split-output-heading">
-      <h3 id="split-output-heading" tabindex="-1">ピース別のSTL</h3>
-      <p><span>合計</span> <strong id="split-total"></strong></p>
-      <p class="split-hint">STLは寸法ごとに1種類です。表示された個数を印刷します。</p>
-      <p id="split-print-plate" class="split-hint"></p>
-      <ul id="split-files"></ul><div id="split-feedback"></div>
-    </section>
-<button class="export-button" id="export" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg><span>STLをダウンロード</span><span>↗</span></button><p class="export-note" id="whole-export-note"><span class="keep-text">実寸・mm単位</span><wbr><span class="keep-text">ひとつの立体として出力</span></p><p id="whole-export-split-note" class="export-note" hidden>タイル全体をひとつの立体として出力します。OBJ・GLBもタイル全体です。</p><details id="other-formats" class="other-formats"><summary>その他の形式でダウンロード</summary><p class="early-access">開発中の早期アクセス機能です。</p><div class="format-buttons"><button type="button" data-export-format="obj" class="secondary-button" disabled>OBJをダウンロード</button><button type="button" data-export-format="glb" class="secondary-button" disabled>glTF（GLB）をダウンロード</button></div><p class="format-note"><span class="copy-line">OBJはmm、GLBはm単位に換算します。</span><span class="copy-line">実寸は同じです。</span></p></details><div id="full-export-feedback"><div id="export-progress" hidden><div class="export-progress-row"><span id="export-phase" aria-live="polite">準備中 · 0%</span><button type="button" id="export-cancel" class="secondary-button" hidden>キャンセル</button></div><progress id="export-progressbar" max="1" value="0" aria-label="モデル出力の進捗"></progress></div><div id="export-status" role="status" aria-live="polite"></div></div></div>
-<div class="settings-storage"><button type="button" id="settings-reset" class="secondary-button">初期設定に戻す</button></div></aside>
-<div class="studio"><section class="viewport" aria-label="3Dプレビュー"><div class="view-top"><div class="project-label"><span class="project-icon">▱</span><div><strong id="project-name">Tile_2×4</strong></div></div><div class="view-buttons" role="group" aria-label="視点"><button data-view="iso" aria-pressed="true">3D</button><button data-view="top" aria-pressed="false">構造面</button><button data-view="bottom" aria-pressed="false">フラット面</button></div></div><div id="canvas-wrap"><div class="loading" id="loading"><span class="spinner"></span>パーツを読み込んでいます</div></div><div class="viewport-corner"><span class="live-dot"></span><span id="model-status">モデルを準備中</span></div><div class="viewport-tools" role="group" aria-label="プレビュー操作"><button id="zoom-in" aria-label="拡大">＋</button><button id="zoom-out" aria-label="縮小">−</button><span></span><button id="fit" aria-label="タイル全体を表示" title="タイル全体を表示"><svg viewBox="0 0 24 24"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg></button><span aria-hidden="true"></span><button type="button" id="floor-toggle" aria-pressed="true">床を表示</button></div><div id="split-preview-key" hidden role="status"><span id="split-key-confirmed" hidden>確定した分割</span><span id="split-key-selected" hidden>選択中</span><span id="split-key-draft" hidden>分割案</span></div><div class="view-hint"><svg viewBox="0 0 20 20"><rect x="5" y="2" width="10" height="16" rx="5"/><path d="M10 3v5"/></svg><span class="gesture-hint">ドラッグで回転 · スクロールでズーム</span></div><div class="axis"><span class="axis-z">Z</span><span class="axis-y">Y</span><span class="axis-x">X</span><svg viewBox="0 0 70 70"><path d="M33 42V12" stroke="#789b84"/><path d="M33 42 56 53" stroke="#d28b70"/><path d="M33 42 12 53" stroke="#7d96ba"/></svg></div></section>
-<section class="assembly"><div class="assembly-title"><h2>タイルの構成</h2><div class="total"><strong><span id="total">8</span><small>マス</small></strong><span>総パーツ数</span></div></div><button type="button" id="parts-toggle" class="parts-toggle" aria-expanded="false" aria-controls="parts-details">パーツの内訳を表示<span aria-hidden="true">＋</span></button><div id="parts-details" class="parts-details"><div class="parts"><div class="part-card"><div class="part-thumb corner-thumb" id="thumb-corner"></div><div class="part-copy"><h3><span class="color-dot corner-dot"></span>角パーツ</h3><span class="part-source">角v4.stl</span></div><div class="part-count"><strong id="count-corner">4</strong><span>個</span></div></div><div class="part-card"><div class="part-thumb edge-thumb" id="thumb-edge"></div><div class="part-copy"><h3><span class="color-dot edge-dot"></span>端パーツ</h3><span class="part-source">端v4.stl</span></div><div class="part-count"><strong id="count-edge">4</strong><span>個</span></div></div><div class="part-card"><div class="part-thumb center-thumb" id="thumb-center"></div><div class="part-copy"><h3><span class="color-dot center-dot"></span>中パーツ</h3><span class="part-source">中v4.stl</span></div><div class="part-count"><strong id="count-center">0</strong><span>個</span></div></div></div></div></section></div></main>
-<footer class="page-footer"><nav class="footer-guides" aria-label="ガイド"><a href="./guide.html" hreflang="ja">作り方ガイド</a><a href="./en.html" hreflang="en" lang="en">English guide</a></nav></footer>
-<dialog id="help"><button id="help-close" class="dialog-close" aria-label="閉じる">×</button><span class="eyebrow">HOW IT WORKS</span><h2><span class="keep-text">数字から、</span><wbr><span class="keep-text">プリントまで。</span></h2><div data-ja-help><ol><li><strong>01 サイズを決める</strong><p>縦・横をそれぞれ<span class="keep-text">2〜32マス</span>で指定します。初期設定の<span class="keep-text">2×4</span>は<span class="keep-text">縦2・横4マス</span>、配置ピッチは<span class="keep-text">8 mm</span>です。<span class="keep-text">v4</span>の完成品はマス数×8−<span class="keep-text">0.8 mm</span>、<span class="keep-text">v3.2</span>はマス数×8−<span class="keep-text">0.2 mm</span>、<span class="keep-text">v2</span>はマス数×<span class="keep-text">8 mm</span>です。</p><p>サイズに合わせて3種類のパーツを自動配置し、<span class="keep-text">プレビュー</span>に反映します。</p></li><li><strong>02 プリントへ進む</strong><p>「STLを<span class="keep-text">ダウンロード</span>」を押すと、パーツを結合したひとつの立体を保存します。処理中は段階別の進捗を表示し、キャンセルできます。進捗は処理段階の目安で、残り時間を表すものではありません。</p><p>スライサーではmm単位として読み込んでください。</p></li></ol><p>「その他の形式で<span class="keep-text">ダウンロード</span>」を開くと、OBJ・glTF（GLB）で一体化したモデルを保存できます。開発中の早期アクセス機能です。</p><p>OBJはmm単位・Z上向き、GLBはm単位・Y上向きに換算します。読み込み先でも実寸を確認してください。</p><section class="help-settings"><h3><span class="keep-text">プレビュー</span>・追加設定</h3><p>3D・構造面・フラット面で形状を確認できます。「タイル全体を表示」は選択中の視点を保ちながら倍率を調整します。</p><h4>タイルの分割</h4><p>「タイルを分割」で「候補」「数で分割」「線で分割」から選び、メインのプレビューで分割線を、分割欄で寸法と個数を確認して確定します。確定すると、各ピースの外周に合わせて角・端・中パーツを配置し直します。追加分割は対象のピースを選びます。「分割案を消す」で確定前の案を消し、「1手戻す」で直前の操作を取り消せます。「分割をやり直す」でタイル全体に戻せます。</p><p>「プリントへ進む」には、ピースの横・縦の寸法ごとにSTLが1種類表示されます。表示された個数をスライサーで複製してください。「造形範囲に合わせる」は選択中のピースを分ける候補です。ピース別の判定では90°回転も考慮します。確定した分割はこのブラウザに自動保存されます。全体サイズを変えると、新しいサイズで分割を始めます。取り消し履歴はページを開いている間だけ使えます。</p><h4>モデルと寸法</h4><p>サイズ設定の「詳細設定」を開き、「モデルを選ぶ」でv4・v3.2・v2を切り替えられます。初期設定のv4は角・端・中すべてv4を使い、外周を各辺<span class="keep-text">0.4 mm</span>削減しています。v3.2は各辺<span class="keep-text">0.1 mm</span>削減、v2は外周削減なしです。以前のv3系設定は初回にv4へ移行します。その後に選んだモデルは保存されます。</p><h4>造形範囲と見え方</h4><p>プレビューの「床を表示」で床・グリッド・外枠を切り替えられます。非表示でも造形範囲の判定と寸法表示を使えます。</p><p>「造形範囲を決める」「見え方を変える」は、必要なときに見出しを開いて設定します。</p><p>造形範囲はプリンターのプリセットまたはmm入力で変更でき、範囲を超えると注意を表示します。ブリムや機種固有の除外領域は含みません。「最大サイズ」で各辺32マスまで、造形範囲に収まるサイズを設定できます。</p><p>「凹凸をくっきり表示」でくぼみ・段差の明暗を強められます。設定は保存され、STLの形状は変わりません。</p><p>モデルの色・パーツの色分け・分解表示も<span class="keep-text">プレビュー</span>専用です。色、床、分解表示は出力ファイルには含まれません。</p></section><p><span id="settings-note">サイズ・モデル・見え方・プリンター設定は、このブラウザに自動保存します。</span>「初期設定に戻す」でリセットできます。ブラウザの保存機能が利用できない場合も操作できます。</p><section class="help-notices"><h3>注意事項</h3><ul><li>STLの処理はブラウザ内で完結し、モデルデータは外部サーバーに送信されません。</li><li>STL出力時に接合部分を微調整します。印刷前にスライサーで形状・寸法を確認し、小さいサイズから試し刷りしてください。</li><li>機種、材料、スライサー設定によって寸法や仕上がりは変わります。各種3Dプリンターでの造形や、LEGO®製品との互換性・嵌合は保証しません。</li><li><a href="https://threejs.org/" target="_blank" rel="noopener noreferrer">Three.js</a>（MIT）と<a href="https://github.com/elalish/manifold" target="_blank" rel="noopener noreferrer">Manifold</a>（Apache-2.0）を使用しています。元のSTLデータの権利は提供者に帰属します。</li><li>LEGO®はLEGOグループの商標です。TILEFORM StudioはLEGOグループの承認・提携を受けていない非公式ツールです。</li></ul></section></div><div data-en-help lang="en" hidden>
-  <ol>
-    <li><strong>Set the size</strong><p>Enter 2 to 32 studs for height and width. The default tile is 2 studs tall and 4 studs wide, with an 8 mm stud pitch. Finished dimensions are 0.8 mm smaller than the pitch dimensions with v4 and 0.2 mm smaller with v3.2. v2 uses the full pitch dimensions.</p></li>
-    <li><strong>Export for printing</strong><p>Download STL to export the full tile as a single solid. Progress shows the current stage, and you can cancel the export. Import STL and OBJ in millimeters. GLB uses meters. OBJ uses Z up and GLB uses Y up.</p></li>
-  </ol>
-  <section class="help-settings">
-    <h3>Split a tile</h3>
-    <p>Open Split tile and choose a piece. Select a suggested split, enter split counts, or pick a stud boundary on the diagram. Check the cut lines in the main preview and review the dimensions and quantities before applying. You can split individual pieces again or undo your last split.</p>
-    <p>In Print the tile, download one STL per width and height and duplicate it in your slicer to match the print quantity. Fit the build area suggests a split of the selected piece. The fit check also considers a 90° rotation. Confirmed splits are saved in this browser. Changing the overall tile size starts a new layout. Undo history is available until the page is closed or reloaded.</p>
-    <h3>Preview and settings</h3>
-    <p>Switch between 3D, the underside, and the flat face. Use Fit tile to frame the model and Show floor to toggle the build plate and grid.</p>
-    <p>Open Advanced settings to select a model, choose a printer or enter the build area in millimeters, and adjust the preview appearance. The build area check uses the finished dimensions. Allow for brims and printer-specific restrictions in your slicer.</p>
-    <p>Tile size, model, appearance, and printer settings are saved when browser storage is available. Use Restore defaults to reset them.</p>
-  </section>
-  <section class="help-notices"><h3>Printing and compatibility</h3><ul>
-    <li>Model generation runs locally in your browser. Check the shape and dimensions in your slicer and start with a small test print.</li>
-    <li>Dimensions and finish vary by printer, material, and slicer settings. Successful printing on a given 3D printer and compatibility or fit with LEGO® products are not guaranteed.</li>
-    <li>Tileform Studio uses <a href="https://threejs.org/" target="_blank" rel="noopener noreferrer">Three.js</a> (MIT) and <a href="https://github.com/elalish/manifold" target="_blank" rel="noopener noreferrer">Manifold</a> (Apache-2.0). Source STL rights belong to their respective owners.</li>
-    <li>LEGO® is a trademark of the LEGO Group. Tileform Studio is an independent tool with no affiliation with or endorsement by the LEGO Group.</li>
-  </ul></section>
-</div><section class="help-history"><h3>バージョンアップ履歴</h3><p>更新日時と、これまでの主な変更内容を確認できます。</p><a href="./changelog.html">バージョンアップ履歴を見る →</a></section></dialog><dialog id="history-dialog" aria-labelledby="history-title"><button id="history-close" class="dialog-close" aria-label="更新履歴を閉じる" autofocus>×</button><div id="history-content" aria-busy="false"></div><button type="button" id="history-back" class="secondary-button">← 使い方に戻る</button></dialog><script type="module" src="./app.js?v=1.9.14-beta.3"></script>
-<script type="module" src="./beta/technic.js?v=3"></script>
+</section>
+</main>
+<script type="module" src="./beta/technic.js?v=4"></script>
 <script type="module" src="./beta/assembly.js?v=1"></script>
-</body></html>
+</body>
+</html>

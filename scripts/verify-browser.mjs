@@ -540,38 +540,13 @@ try{
   const standardBeforeBeta = await standardSettings();
   assert.equal(await evaluate("document.querySelector('#beta-link').textContent"),'ベータ版を試す');
   await click('#beta-link');
-  const betaReady = "location.pathname.endsWith('/beta/') && document.querySelector('#model-status')?.textContent.includes('自動配置済み') && !document.querySelector('#export')?.disabled";
-  await poll(()=>evaluate(betaReady),'beta from the standard app');
+  const betaReady = "location.pathname.endsWith('/beta/') && document.querySelectorAll('.maker-cell').length===81 && document.querySelector('#beam-export')?.disabled===false";
+  await poll(()=>evaluate(betaReady),'Technic beta from standard app');
   assert.equal(await evaluate('location.href'),origin+'/beta/');
   assert.equal(await evaluate("document.querySelector('#normal-link').textContent"),'通常版に戻る');
-  assert.equal(await evaluate("document.querySelector('#project-name').textContent"),'Tile_2×4');
-  assert.equal(await evaluate("document.querySelector('#split-output').hidden"),true);
-  assert.deepEqual(await counts(),[['4,2',1]]);
-  await setField('rows','8');
-  await setField('cols','10');
-  await click('#split-panel>summary');
-  await click('[data-split-counts="2,2"]');
-  await click('#split-confirm');
-  assert.deepEqual(await counts(),[['5,4',4]]);
-  assert.equal(await evaluate("document.querySelectorAll('#split-map .split-piece').length"),4);
-
-  await click('[data-method="boundary"]');
-  const manualCut = await evaluate(`(async()=>{
-    const line = document.querySelector('#split-map .split-boundary.x[data-offset="2"]');
-    line.scrollIntoView({block:'center'});
-    await new Promise(resolve=>requestAnimationFrame(resolve));
-    const rect = line.getBoundingClientRect();
-    return {x:rect.x+rect.width/2,y:rect.y+rect.height/2};
-  })()`);
-  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...manualCut});
-  await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...manualCut});
-  await click('#split-confirm');
-  assert.deepEqual(await counts(),[['2,4',1],['3,4',1],['5,4',3]]);
-  assert.equal(await evaluate("document.querySelector('#split-undo').textContent"),'1手戻す');
-  await click('#split-undo');
-  assert.deepEqual(await counts(),[['5,4',4]]);
-
-  await click('#technic>summary');
+  assert.equal(await evaluate("document.querySelector('#split-panel,#canvas-wrap,#rows,#export')===null"),true);
+  assert.equal(await evaluate("['#beam-form','#maker-grid'].every(s=>document.querySelector(s).checkVisibility())"),true);
+  assert.deepEqual(await evaluate("performance.getEntriesByType('resource').map(entry=>new URL(entry.name).pathname).filter(path=>/\\/(app|split-panel|split-preview)\\.js$|\\/assets\\/(v[23]\\/)?(corner|edge|center)\\.stl$/.test(path))"),[]);
   await setField('beam-holes','17');
   assert.equal(await evaluate("document.querySelector('#beam-export').disabled"),true);
   await setField('beam-holes','6');
@@ -625,7 +600,6 @@ try{
   }
   assert.equal(presetPreviews.size,3);
 
-  await click('#technic-assembly>summary');
   const filletCount = () => evaluate("document.querySelectorAll('.maker-fillet').length");
   const placedShape = index => evaluate(`document.querySelector('[data-cell="${index}"] .maker-piece').dataset.shape`);
   assert.equal(await filletCount(),1);
@@ -679,8 +653,9 @@ try{
   assert.equal(await evaluate("document.querySelector('#normal-link').textContent"),'Back to the standard version');
   assert.deepEqual(await standardSettings(),standardBeforeBeta);
   await click('#language-toggle');
-  await reloadReady('beta settings reloaded');
-  assert.deepEqual(await counts(),[['5,4',4]]);
+  const betaTime = await evaluate('performance.timeOrigin');
+  await send('Page.reload');
+  await poll(()=>evaluate(`performance.timeOrigin!==${betaTime} && ${betaReady}`),'beta settings reloaded');
   assert.equal(await filletCount(),1);
   assert.equal(await placedShape(0),'');
   assert.equal(await placedShape(40),'square');
@@ -692,7 +667,7 @@ try{
   await poll(()=>evaluate("Boolean(document.querySelector('#beta-link')) && !document.querySelector('#export')?.disabled"),'standard app from beta');
   assert.deepEqual(await standardSettings(),standardBeforeBeta);
   assert.deepEqual(await counts(),[['3,4',1],['2,4',1],['5,4',3]]);
-  console.log('Beta browser checks passed: navigation, four 5×4 pieces from 10×8, manual split and undo, isolated settings, custom and preset Technic STLs, assembly editing and automatic inside fillets');
+  console.log('Beta browser checks passed: Technic-only workspace, navigation, isolated settings, custom and preset Technic STLs, assembly editing and automatic inside fillets');
 
   await evaluate("localStorage.setItem('tileform.settings.v1','broken JSON')");
   await reloadReady('corrupt settings fallback');

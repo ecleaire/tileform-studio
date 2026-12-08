@@ -1,4 +1,5 @@
 const english = {
+  "テクニックパーツ設計 | Tileform Studio Beta": "Technic Part Designer | Tileform Studio Beta",
   "ベータ版を試す": "Try the beta",
   "通常版に戻る": "Back to the standard version",
   "タイル分割・テクニックパーツ設計ベータ | Tileform Studio": "Tile Splitting and Technic Part Designer Beta | Tileform Studio",
@@ -341,8 +342,8 @@ export function setupLanguage(onChange, storage) {
     document.documentElement.lang = value ? 'en' : 'ja';
     toggle.textContent = value ? 'JP' : 'EN';
     toggle.setAttribute('aria-label',value ? '日本語に切り替え' : 'Switch to English');
-    englishHelp.hidden = !value;
-    japaneseHelp.hidden = value;
+    if (englishHelp) englishHelp.hidden = !value;
+    if (japaneseHelp) japaneseHelp.hidden = value;
     update(document.body);
     document.title = tr(title);
     observe();

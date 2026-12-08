@@ -3,6 +3,8 @@ import {browserSettings} from '../settings.js?v=1.9.14-beta.1';
 
 import {loadTechnicSTL, partWidth as width, presets} from './technic-assets.js';
 
+import {setupLanguage} from '../language.js?v=1.9.14-beta.4';
+
 const storage = browserSettings(true);
 const key = 'tileform.beam.v1';
 const partKey = 'tileform.beam.part.v1';
@@ -160,3 +162,5 @@ form.addEventListener('submit', async event => {
 });
 
 render();
+
+setupLanguage(() => {}, storage);
