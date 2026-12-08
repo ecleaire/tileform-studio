@@ -87,13 +87,16 @@ export function createView(host,selectCell,movePart,canMove) {
     if (!part || !point) return;
     drag = {id:event.pointerId,source,start:point,meshes:model.children.filter(mesh=>
       mesh.userData.cell===source || (part.beam && mesh.userData.beam===part.beam))};
+    if (canMove()) highlight(source);
     canvas.setPointerCapture(event.pointerId);
     event.stopImmediatePropagation();
   },true);
   canvas.addEventListener('pointermove',event=>{
     if (!drag || drag.id!==event.pointerId || !canMove()) return;
     const offset = dragOffset(event);
-    if (offset) for (const mesh of drag.meshes) mesh.position.set(offset[0]*PITCH,-offset[1]*PITCH,0);
+    if (!offset) return;
+    selectionFrame.position.set(offset[0]*PITCH,-offset[1]*PITCH,0);
+    for (const mesh of drag.meshes) mesh.position.copy(selectionFrame.position);
     draw();
   });
   function finish(event) {
@@ -103,7 +106,7 @@ export function createView(host,selectCell,movePart,canMove) {
     const click = Math.hypot(event.clientX-press[0],event.clientY-press[1])<=4;
     drag = press = null;
     meshes.forEach(mesh=>mesh.position.set(0,0,0));
-    draw();
+    highlight();
     event.stopImmediatePropagation();
     if (event.type!=='pointerup') return;
     if (click) return selectCell(source);
@@ -138,19 +141,33 @@ export function createView(host,selectCell,movePart,canMove) {
     .map(([key,color])=>[key,new THREE.MeshStandardMaterial({color,roughness:.7})]));
   const sources = new Map();
   const message = document.querySelector('#maker-view-status');
-  const highlighted = new Map([...materials].map(([kind,material])=>{
-    const active = material.clone();
-    active.emissive.setHex(0x53401a);
-    return [kind,active];
-  }));
+  const selectedMaterial = new THREE.MeshStandardMaterial({color:0x247cdd,roughness:.55});
+  const bounds = new THREE.Box3();
+  const selectionFrame = new THREE.Group();
+  selectionFrame.name = 'selected-technic-part';
+  const outline = new THREE.Box3Helper(bounds,0x093d87);
+  outline.material.depthTest = false;
+  outline.material.depthWrite = false;
+  outline.renderOrder = 2;
+  selectionFrame.add(outline);
+  selectionFrame.visible = false;
+  scene.add(selectionFrame);
   let requested, activeCell;
-  function highlight() {
+  function highlight(cell = activeCell) {
+    const part = requested?.get(cell);
+    bounds.makeEmpty();
+    selectionFrame.position.set(0,0,0);
     for (const mesh of model.children) {
-      mesh.material = ((mesh.userData.cell===activeCell || (mesh.userData.beam && mesh.userData.beam===requested?.get(activeCell)?.beam)) ? highlighted : materials).get(mesh.userData.kind);
+      const chosen = part && (mesh.userData.cell===cell || (part.beam && mesh.userData.beam===part.beam));
+      mesh.material = chosen ? selectedMaterial : materials.get(mesh.userData.kind);
+      if (chosen) bounds.expandByObject(mesh);
     }
+    selectionFrame.visible = !bounds.isEmpty();
+    if (selectionFrame.visible) bounds.expandByScalar(.55);
     draw();
   }
   function clear() {
+    selectionFrame.visible = false;
     for (const mesh of [...model.children]) {
       model.remove(mesh);
       mesh.geometry.dispose();

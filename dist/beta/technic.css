@@ -116,7 +116,7 @@ button:disabled { opacity: .5; cursor: default; }
 }
 .maker-cell[aria-pressed="true"], .maker-cell:focus-visible {
   z-index: 2;
-  outline: 2px solid #222a22;
+  outline: 2px solid #093d87;
   outline-offset: -1px;
 }
 .maker-piece {
@@ -323,3 +323,24 @@ button:disabled { opacity: .5; cursor: default; }
 #beam-advanced { margin-top: 8px; }
 #beam-advanced summary { cursor: pointer; }
 #beam-advanced .beam-fields { grid-template-columns: repeat(2,minmax(0,1fr)); margin-top: 6px; }
+
+
+#beta-help, #export-review {
+  box-sizing: border-box;
+  width: min(30rem, 92vw);
+  max-height: 85vh;
+  overflow: auto;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--ink);
+}
+:is(#beta-help,#export-review)::backdrop { background: rgb(20 30 50 / 50%); }
+#beta-help h2, #beta-help p { margin: 0; }
+#beta-help h3 { margin: 16px 0 4px; }
+#beta-help form { margin-top: 18px; text-align: right; }
+:is(#beta-help,#export-review) button { padding: 6px 14px; }
+
+.maker-cell[aria-pressed="true"] .maker-piece { --piece: #247cdd; }
+
+#export-review form { margin-top: 12px; }

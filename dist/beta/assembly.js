@@ -1,6 +1,6 @@
 import {browserSettings} from '../settings.js?v=1.9.14-beta.1';
 import {loadTechnicSTL, presets} from './technic-assets.js';
-import {boardSize, buildAssembly, cellKey, filletFile, insideCorners} from './assembly-solid.js?v=3';
+import {boardSize, buildAssembly, cellKey, filletFile, insideCorners} from './assembly-solid.js?v=4';
 
 const storage = browserSettings(true);
 const key = 'tileform.assembly.v1';
@@ -62,7 +62,8 @@ function render() {
     const x = index % boardSize, y = Math.floor(index / boardSize);
     const marker = button.firstElementChild;
     button.tabIndex = index === focusCell ? 0 : -1;
-    button.setAttribute('aria-pressed', String(index === selected));
+    const selectedBeam = cells.get(selected)?.beam;
+    button.setAttribute('aria-pressed', String(index === selected || Boolean(selectedBeam && piece?.beam === selectedBeam)));
     const label = `列 ${x+1} · 行 ${y+1}`;
     button.setAttribute('aria-label', piece ? label + ' · ' + shapeNames[piece.shape] : label);
     marker.hidden = !piece;
@@ -277,6 +278,27 @@ get('undo').onclick = () => {
   save();
 };
 
+function confirmSeparateParts(count) {
+  const dialog = document.querySelector('#export-review');
+  const first = document.querySelector('#review-first');
+  const last = document.querySelector('#review-last');
+  const save = document.querySelector('#review-save');
+  first.hidden = false;
+  last.hidden = true;
+  dialog.returnValue = '';
+  document.querySelector('#export-component-count').textContent = count;
+  document.querySelector('#review-next').onclick = () => {
+    first.hidden = true;
+    last.hidden = false;
+    dialog.querySelector('form button').focus();
+  };
+  save.onclick = () => dialog.close('export');
+  dialog.showModal();
+  return new Promise(resolve => dialog.addEventListener('close', () => {
+    resolve(dialog.returnValue === 'export');
+  }, {once:true}));
+}
+
 download.onclick = async () => {
   const layout = cells;
   const filenames = new Set([...layout.values()].map(piece => presets.get(piece.shape)));
@@ -285,14 +307,14 @@ download.onclick = async () => {
   status.textContent = '組み立てた形状を計算中…';
   try {
     const files = await Promise.all([...filenames].map(async filename => [filename,await loadTechnicSTL(filename)]));
-    const buffer = await buildAssembly(layout,new Map(files));
-    if (!buffer) {
-      status.textContent = 'パーツの向きと位置を調整し、ひとつにつながるように配置してください。';
+    const {buffer,componentCount} = await buildAssembly(layout,new Map(files));
+    if (layout !== cells || (componentCount > 1 && !await confirmSeparateParts(componentCount))) {
+      status.textContent = '';
       return;
     }
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([buffer],{type:'model/stl'}));
-    link.download = 'Tileform_Technic_Assembly.stl';
+    link.download = `Tileform_Technic_Assembly_v${document.documentElement.dataset.serviceVersion}.stl`;
     document.body.append(link);
     link.click();
     link.remove();
@@ -309,7 +331,7 @@ download.onclick = async () => {
 render();
 
 // Keep grid editing available while the 3D renderer starts.
-import('./assembly-view.js?v=3').then(({createView}) => {
+import('./assembly-view.js?v=4').then(({createView}) => {
   const update = createView(document.querySelector('#maker-view'),selectCell,(source,target)=>{
     const group = groupOf(cells.get(source));
     if (group.length) loadBeam(group);

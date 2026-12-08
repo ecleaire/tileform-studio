@@ -92,9 +92,10 @@ export async function buildAssembly(cells, buffers) {
     const union = Manifold.union(parts);
     try {
       const solids = union.decompose();
-      const connected = solids.length === 1;
+      const componentCount = solids.length;
       solids.forEach(solid => solid.delete());
-      return connected ? binarySTL(union.getMesh()) : null;
+      if (!componentCount) throw Error('Empty assembly');
+      return {componentCount, buffer:binarySTL(union.getMesh())};
     } finally {
       union.delete();
     }

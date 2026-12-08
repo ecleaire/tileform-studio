@@ -1,27 +1,27 @@
 <!doctype html>
-<html lang="ja" data-beta>
+<html lang="ja" data-beta data-service-version="1.9.14">
 <head>
   <meta charset="utf-8">
   <base href="../">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>テクニックパーツ設計 | Tileform Studio Beta</title>
   <meta name="description" content="テクニック用ビームを設計し、1Lパーツを組み立ててSTLで書き出せます。">
-  <link rel="stylesheet" href="./beta/technic.css?v=8">
+  <link rel="stylesheet" href="./beta/technic.css?v=9">
   <script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script>
 </head>
 <body class="technic-site">
 <header class="technic-header">
   <h1><i class="beam-mark" aria-hidden="true"></i>Technic Studio <small>Beta</small></h1>
   <nav><a id="normal-link" href="./">通常版に戻る</a>
+    <button type="button" id="help-open" aria-haspopup="dialog" aria-controls="beta-help">ヘルプ</button>
     <button type="button" id="language-toggle" aria-label="Switch to English">EN</button></nav>
 </header>
 <main class="technic-workspace">
 <section id="technic-assembly">
   <h2>テクニックパーツを組み立てる</h2>
   <div class="assembly-editor">
-    <p>形を選んで空きマスをクリックすると追加できます。同じ形をもう一度選ぶと、パーツを移動できます。</p>
     <figure class="assembly-view">
-      <figcaption><span id="maker-mode" role="status">移動モード</span> · 3Dビュー <small>パーツをドラッグで移動 · 背景をドラッグで回転</small></figcaption>
+      <figcaption><span id="maker-mode" role="status">移動モード</span> · 3Dビュー</figcaption>
       <div id="maker-view"></div>
       <div class="camera-tools"><button type="button" id="maker-volume">175 × 175 × 175 mm</button><button type="button" id="maker-iso">斜めから</button><button type="button" id="maker-top">真上から</button></div>
       <p role="status" id="maker-view-status"></p>
@@ -64,11 +64,35 @@
   </div>
 </section>
 </main>
+<dialog id="export-review" aria-labelledby="export-review-title">
+  <h2 id="export-review-title">未接続パーツの出力確認</h2>
+  <p><span>分かれている立体の数</span> <strong id="export-component-count"></strong></p>
+  <div id="review-first"><p>接続されていないパーツがあります。配置を確認してください。</p>
+    <button id="review-next" type="button">この配置で次へ</button></div>
+  <div id="review-last" hidden><p>すべての立体を、現在の位置のまま1つのSTLファイルに保存します。</p>
+    <button id="review-save" type="button">この配置でSTLを出力</button></div>
+  <form method="dialog"><button value="cancel" autofocus>編集に戻る</button></form>
+</dialog>
+<dialog id="beta-help" aria-labelledby="help-title">
+  <h2 id="help-title">ヘルプ</h2>
+  <h3>追加と移動</h3>
+  <p>形を選んで空きマスをクリックすると追加できます。同じ形をもう一度選ぶと、パーツを移動できます。</p>
+  <p>移動モードではパーツをドラッグして置き直せます。</p>
+  <h3>3Dビュー</h3>
+  <p>背景をドラッグして回転し、スクロールで拡大・縮小します。</p>
+  <h3>直線ビーム</h3>
+  <p>長さは穴数で指定します。穴径と厚さは「詳細設定」で変更できます。</p>
+  <form method="dialog"><button autofocus>閉じる</button></form>
+</dialog>
 <script type="module">
 import {browserSettings} from './settings.js?v=1.9.14-beta.1';
-import {setupLanguage} from './language.js?v=1.9.14-beta.8';
+import {setupLanguage} from './language.js?v=1.9.14-beta.9';
 setupLanguage(() => {}, browserSettings(true));
+const help = document.querySelector('#beta-help');
+const helpButton = document.querySelector('#help-open');
+helpButton.onclick = () => help.showModal();
+help.onclose = () => helpButton.focus();
 </script>
-<script type="module" src="./beta/assembly.js?v=4"></script>
+<script type="module" src="./beta/assembly.js?v=5"></script>
 </body>
 </html>

@@ -547,6 +547,11 @@ try{
   assert.equal(await evaluate("document.querySelector('#split-panel,#canvas-wrap,#rows,#export')===null"),true);
   assert.equal(await evaluate("['#maker-view','#maker-grid'].every(s=>document.querySelector(s).checkVisibility())"),true);
   assert.deepEqual(await evaluate("performance.getEntriesByType('resource').map(entry=>new URL(entry.name).pathname).filter(path=>/\\/(app|split-panel|split-preview)\\.js$|\\/assets\\/(v[23]\\/)?(corner|edge|center)\\.stl$/.test(path))"),[]);
+  assert.equal(await evaluate("document.querySelector('#beta-help').checkVisibility()"),false);
+  await click('#help-open');
+  assert.equal(await evaluate("document.querySelector('#beta-help').matches(':modal')"),true);
+  await click('#beta-help button');
+  await poll(()=>evaluate("document.activeElement.id==='help-open'"),'focus returns from beta help');
   await click('#maker-clear');
   await click('[name="maker-shape"][value="beam"]');
   assert.equal(await evaluate("document.querySelector('#length-panel').checkVisibility()"),true);
@@ -579,11 +584,18 @@ try{
   // Grab the second hole and move the entire beam two rows.
   const grab = await screenPoint(16,-24), drop = await screenPoint(16,-40);
   await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...grab});
+  const frameState = () => evaluate(`(()=>{
+    const frame=window.__tileformScenes.find(scene=>scene.getObjectByName('technic-assembly')).getObjectByName('selected-technic-part');
+    const box=frame.children[0].box;
+    return {visible:frame.visible,width:box.max.x-box.min.x,dy:frame.position.y};
+  })()`);
+  assert.ok((await frameState()).visible && (await frameState()).width>47);
   await send('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,...drop});
+  assert.equal((await frameState()).dy,-16);
   await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...drop});
   assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.maker-cell')).filter(el=>!el.firstElementChild.hidden).map(el=>Number(el.dataset.cell))"),[106,107,108,109,110,111]);
   await click('#maker-export');
-  await poll(()=>evaluate("window.__lastFilename==='Tileform_Technic_Assembly.stl' && Boolean(window.__lastExport)"),'integrated beam export');
+  await poll(()=>evaluate(`window.__lastFilename==='Tileform_Technic_Assembly_v${version}.stl' && Boolean(window.__lastExport)`),'integrated beam export');
   const exportedMesh = () => evaluate(`(async()=>{
     const view = new DataView(await window.__lastExport.arrayBuffer());
     const triangles = view.getUint32(80,true), vertices = new Set(), edges = new Map();
@@ -647,7 +659,7 @@ try{
   await click('#maker-undo');
   await click('#maker-undo');
   await click('#maker-export');
-  await poll(()=>evaluate("window.__lastFilename==='Tileform_Technic_Assembly.stl'"),'assembled part STL');
+  await poll(()=>evaluate(`window.__lastFilename==='Tileform_Technic_Assembly_v${version}.stl'`),'assembled part STL');
   assert.deepEqual(await exportedMesh(),{dimensions:[23.8,15.8,7.8],closed:true,euler:2-2*4});
   const exportedFillet = await evaluate(`(async()=>{
     const view = new DataView(await window.__lastExport.arrayBuffer()), x = 76.1, y = -75.9;
@@ -666,7 +678,25 @@ try{
   assert.equal(exportedFillet,true,'STL covers the inside fillet beyond the adjoining part edges');
   await click('[data-cell="0"]');
   await click('#maker-export');
-  await poll(()=>evaluate("document.querySelector('#maker-status').textContent.includes('ひとつにつながる')"),'disconnected assembly feedback');
+  const reviewOpen = () => evaluate("document.querySelector('#export-review').open");
+  await poll(reviewOpen,'first disconnected export confirmation');
+  assert.equal(await evaluate("document.querySelector('#export-component-count').textContent"),'2');
+  await click('#export-review form button');
+  await poll(()=>evaluate("!document.querySelector('#maker-export').disabled"),'first confirmation cancelled');
+  await evaluate("window.__lastFilename=null");
+  await click('#maker-export');
+  await poll(reviewOpen,'repeat disconnected export');
+  await click('#review-next');
+  assert.equal(await evaluate("window.__lastFilename"),null);
+  await click('#export-review form button');
+  await poll(()=>evaluate("!document.querySelector('#maker-export').disabled"),'second confirmation cancelled');
+  assert.equal(await evaluate("window.__lastFilename"),null);
+  await click('#maker-export');
+  await poll(reviewOpen,'disconnected export retry');
+  await click('#review-next');
+  await click('#review-save');
+  await poll(()=>evaluate(`window.__lastFilename==='Tileform_Technic_Assembly_v${version}.stl'`),'confirmed disconnected STL');
+  assert.equal((await exportedMesh()).closed,true);
   await click('#maker-undo');
 
   await click('#language-toggle');
