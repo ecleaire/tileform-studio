@@ -1,4 +1,6 @@
 const english = {
+  "ビーム設計": "Beam design",
+  "パーツ組み立て": "Part assembly",
   "テクニックパーツ設計 | Tileform Studio Beta": "Technic Part Designer | Tileform Studio Beta",
   "ベータ版を試す": "Try the beta",
   "通常版に戻る": "Back to the standard version",

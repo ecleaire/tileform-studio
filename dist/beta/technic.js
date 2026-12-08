@@ -3,7 +3,7 @@ import {browserSettings} from '../settings.js?v=1.9.14-beta.1';
 
 import {loadTechnicSTL, partWidth as width, presets} from './technic-assets.js';
 
-import {setupLanguage} from '../language.js?v=1.9.14-beta.4';
+import {setupLanguage} from '../language.js?v=1.9.14-beta.5';
 
 const storage = browserSettings(true);
 const key = 'tileform.beam.v1';
@@ -45,7 +45,7 @@ function drawPreview({holes, diameter, length}) {
     context.moveTo(center + holeRadius, canvas.height / 2);
     context.arc(center, canvas.height / 2, holeRadius, 0, 2 * Math.PI);
   }
-  context.fillStyle = '#547658';
+  context.fillStyle = '#394879';
   context.fill('evenodd');
 }
 
@@ -70,7 +70,7 @@ function drawPreset(buffer) {
       }
       context.closePath();
     }
-    context.fillStyle = top ? '#547658' : '#9fb19a';
+    context.fillStyle = top ? '#394879' : '#98a7cb';
     context.fill();
   }
 }
