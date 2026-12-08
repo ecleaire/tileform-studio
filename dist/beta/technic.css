@@ -364,7 +364,7 @@ button:disabled { opacity: .5; cursor: default; }
 
 .view-stage { position: relative; }
 .view-navigation { position: absolute; top: 8px; left: 8px; display: grid; justify-items: start; gap: 7px; pointer-events: none; }
-.cube-space { width: 66px; height: 66px; display: grid; place-items: center; perspective: 250px; }
+.cube-space { pointer-events: auto; touch-action: none; user-select: none; width: 66px; height: 66px; display: grid; place-items: center; perspective: 250px; }
 #view-cube { width: 38px; height: 38px; position: relative; transform-style: preserve-3d; }
 #view-cube button {
   position: absolute; inset: 0; padding: 0; pointer-events: auto; backface-visibility: hidden; touch-action: none; user-select: none;

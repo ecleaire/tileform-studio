@@ -580,16 +580,16 @@ try{
   })()`);
   await click('#maker-iso');
   const homeCamera = await cameraState();
-  const cubePoint = await evaluate(`(()=>{
-    const face=document.querySelector('#maker-front');
-    face.scrollIntoView({block:'center'});
-    const box=face.getBoundingClientRect();
-    return {x:box.left+box.width/2,y:box.top+box.height/2};
-  })()`);
+  await evaluate("document.querySelector('.cube-space').scrollIntoView({block:'center',behavior:'instant'})");
+  const cubePoint = await poll(()=>evaluate(`(()=>{
+    const box=document.querySelector('.cube-space').getBoundingClientRect();
+    const x=box.left+box.width/2, y=box.top+box.height/2;
+    return document.elementFromPoint(x,y)?.closest('.cube-space') && {x,y};
+  })()`),'visible navigation cube');
   await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...cubePoint});
   await send('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,x:cubePoint.x+18,y:cubePoint.y+8});
   await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,x:cubePoint.x+18,y:cubePoint.y+8});
-  assert.notDeepEqual((await cameraState()).position,homeCamera.position);
+  await poll(async()=>JSON.stringify((await cameraState()).position)!==JSON.stringify(homeCamera.position),'camera responds to cube drag');
   await click('#maker-front');
   assert.notEqual((await cameraState()).cube,homeCamera.cube);
   await click('#maker-zoom-in');

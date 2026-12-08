@@ -75,17 +75,18 @@ export function createView(host,selectCell,movePart,canMove) {
     camera.position.copy(controls.target).addScaledVector(new THREE.Vector3(...axis).normalize(),distance);
     controls.update();
   };
-  // Keep taps on faces native. Capture only after a drag, on the face that received the press.
+  // Capture on a stationary surface so rotating a face cannot interrupt its gesture.
+  const cubeSurface = cube.parentElement;
   let cubeGesture;
   let suppressFaceClick = false;
-  cube.addEventListener('pointerdown',event => {
+  cubeSurface.addEventListener('pointerdown',event => {
     if (!event.isPrimary || event.button !== 0) return;
     suppressFaceClick = false;
-    cubeGesture = {id:event.pointerId,x:event.clientX,y:event.clientY,
+    cubeGesture = {face:event.target.closest('[data-face]'),id:event.pointerId,x:event.clientX,y:event.clientY,
       theta:controls.getAzimuthalAngle(),phi:controls.getPolarAngle(),distance:camera.position.distanceTo(controls.target)};
-    event.target.setPointerCapture(event.pointerId);
+    cubeSurface.setPointerCapture(event.pointerId);
   });
-  cube.addEventListener('pointermove',event => {
+  cubeSurface.addEventListener('pointermove',event => {
     if (cubeGesture?.id !== event.pointerId) return;
     const dx = event.clientX-cubeGesture.x, dy = event.clientY-cubeGesture.y;
     if (!suppressFaceClick && Math.hypot(dx,dy)<4) return;
@@ -97,12 +98,14 @@ export function createView(host,selectCell,movePart,canMove) {
     controls.update();
   });
   const endCubeGesture = event => {
-    if (cubeGesture?.id === event.pointerId) cubeGesture = null;
+    if (cubeGesture?.id !== event.pointerId) return;
+    if (event.type === 'pointerup' && !suppressFaceClick) cubeGesture.face?.click();
+    cubeGesture = null;
   };
-  cube.addEventListener('pointerup',endCubeGesture);
-  cube.addEventListener('lostpointercapture',endCubeGesture);
-  cube.addEventListener('click',event => {
-    if (suppressFaceClick && event.detail) event.stopImmediatePropagation();
+  cubeSurface.addEventListener('pointerup',endCubeGesture);
+  cubeSurface.addEventListener('lostpointercapture',endCubeGesture);
+  cubeSurface.addEventListener('click',event => {
+    if (event.detail) event.stopImmediatePropagation();
   },true);
   nav('fit').onclick = () => {
     const box = new THREE.Box3().setFromObject(model);
