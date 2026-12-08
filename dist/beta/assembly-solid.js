@@ -93,9 +93,17 @@ export async function buildAssembly(cells, buffers) {
     try {
       const solids = union.decompose();
       const componentCount = solids.length;
-      solids.forEach(solid => solid.delete());
+      let components;
+      try {
+        if (componentCount > 1) components = solids.map(solid => {
+          const mesh = solid.getMesh();
+          return {vertices:mesh.vertProperties.slice(), triangles:mesh.triVerts.slice()};
+        });
+      } finally {
+        solids.forEach(solid => solid.delete());
+      }
       if (!componentCount) throw Error('Empty assembly');
-      return {componentCount, buffer:binarySTL(union.getMesh())};
+      return {componentCount, components, buffer:binarySTL(union.getMesh())};
     } finally {
       union.delete();
     }

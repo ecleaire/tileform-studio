@@ -1,10 +1,10 @@
 import * as THREE from 'three';
 import {OrbitControls} from '../vendor/OrbitControls.js';
 import {parseSTL, PITCH} from '../core.js?v=1.9.14';
-import {workspaceSize, boardSize, cellKey, insideCorners, pieceMesh, filletMesh, filletFile} from './assembly-solid.js?v=3';
+import {workspaceSize, boardSize, cellKey, insideCorners, pieceMesh, filletMesh, filletFile} from './assembly-solid.js?v=5';
 import {loadTechnicSTL, presets} from './technic-assets.js';
 
-export function createView(host,selectCell,movePart,canMove) {
+export function createView(host,selectCell,movePart,canMove,footprint,isPlacing) {
   const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   host.append(renderer.domElement);
@@ -141,10 +141,10 @@ export function createView(host,selectCell,movePart,canMove) {
   const plane = new THREE.Plane(new THREE.Vector3(0,0,1),0);
   const canvas = renderer.domElement;
   let press, drag;
-  function pointerPoint(event) {
+  function pointerPoint(event,surface=plane) {
     const box = canvas.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2(2*(event.clientX-box.left)/box.width-1,1-2*(event.clientY-box.top)/box.height),camera);
-    return ray.ray.intersectPlane(plane,new THREE.Vector3());
+    return ray.ray.intersectPlane(surface,new THREE.Vector3());
   }
   function cellAt(point) {
     if (!point) return;
@@ -152,13 +152,14 @@ export function createView(host,selectCell,movePart,canMove) {
     if (x>=0 && x<boardSize && y>=0 && y<boardSize) return cellKey(x,y);
   }
   function dragOffset(event) {
-    const point = pointerPoint(event);
-    if (!point) return;
+    const point = pointerPoint(event,drag.surface);
+    if (!point || !drag.start) return;
     return [Math.round((point.x-drag.start.x)/PITCH),Math.round((drag.start.y-point.y)/PITCH)];
   }
   canvas.addEventListener('pointerdown',event=>{
     if (!event.isPrimary) {
       if (press) press.multitouch = true;
+      clearGhost();
       return;
     }
     if (event.button!==0) return;
@@ -167,9 +168,17 @@ export function createView(host,selectCell,movePart,canMove) {
     const hit = ray.intersectObjects(model.children,false).find(hit=>hit.object.userData.cell!==undefined);
     const source = hit?.object.userData.cell ?? cellAt(point);
     const part = requested?.get(source);
-    if (!part || !point) return;
-    drag = {id:event.pointerId,source,start:point,meshes:model.children.filter(mesh=>
-      mesh.userData.cell===source || (part.beam && mesh.userData.beam===part.beam))};
+    press.touchPlace = event.pointerType==='touch' && isPlacing() && !part;
+    controls.touches.ONE = press.touchPlace ? -1 : THREE.TOUCH.ROTATE;
+    if (press.touchPlace && point) previewPoint(point);
+    else clearGhost();
+    if (!part) return;
+    let surface = plane;
+    // In a side view, dragging along the floor ray is undefined. Project the
+    // screen displacement through the picked face and keep the part on the board.
+    const axis = camera.getWorldDirection(new THREE.Vector3());
+    if (hit && Math.abs(axis.z)<.08) surface = new THREE.Plane().setFromNormalAndCoplanarPoint(axis,hit.point);
+    drag = {id:event.pointerId,source,surface,start:pointerPoint(event,surface)};
     if (canMove()) highlight(source);
     canvas.setPointerCapture(event.pointerId);
     event.stopImmediatePropagation();
@@ -180,24 +189,29 @@ export function createView(host,selectCell,movePart,canMove) {
   }
   canvas.addEventListener('pointermove',event=>{
     if (press?.id===event.pointerId && Math.hypot(event.clientX-press.x,event.clientY-press.y)>4) press.moved = true;
-    if (!drag || drag.id!==event.pointerId || press.multitouch || !canMove()) return;
+    if (!drag) {
+      if (!press || (press.touchPlace && !press.multitouch)) previewPoint(pointerPoint(event));
+      else clearGhost();
+      return;
+    }
+    if (drag.id!==event.pointerId || press.multitouch || !canMove()) return;
     const offset = dragOffset(event);
     if (!offset) return;
     selectionFrame.position.set(offset[0]*PITCH,-offset[1]*PITCH,0);
-    for (const mesh of drag.meshes) mesh.position.copy(selectionFrame.position);
+    showGhost(footprint(drag.source%boardSize+offset[0],Math.floor(drag.source/boardSize)+offset[1],drag.source));
     draw();
   });
   function finish(event) {
     if (!drag || drag.id!==event.pointerId) {
-      if (event.type!=='pointerup' && press?.id===event.pointerId) press = null;
+      if (event.type!=='pointerup' && press?.id===event.pointerId) { press = null; clearGhost(); }
       return;
     }
-    const {source,meshes} = drag;
+    const {source} = drag;
     const offset = dragOffset(event);
     const click = isTap(event);
     const cancelled = event.type!=='pointerup' || press.multitouch;
     drag = press = null;
-    meshes.forEach(mesh=>mesh.position.set(0,0,0));
+    clearGhost();
     highlight();
     event.stopImmediatePropagation();
     if (cancelled) return;
@@ -211,10 +225,17 @@ export function createView(host,selectCell,movePart,canMove) {
   canvas.addEventListener('pointerup',finish,true);
   canvas.addEventListener('pointerup',event=>{
     if (press?.id!==event.pointerId) return;
-    const click = isTap(event);
+    const touchDrop = press.touchPlace && press.moved && !press.multitouch;
+    const click = isTap(event) || touchDrop;
     press = null;
+    clearGhost();
     const target = cellAt(pointerPoint(event));
-    if (click && target!==undefined) selectCell(target);
+    if (target===undefined || !click) return;
+    if (touchDrop && footprint(target%boardSize,Math.floor(target/boardSize)).some(part=>part.blocked)) return;
+    selectCell(target);
+  });
+  canvas.addEventListener('pointerleave',()=>{
+    if (!press) clearGhost();
   });
   function resize() {
     const {clientWidth:w, clientHeight:h} = host;
@@ -235,6 +256,117 @@ export function createView(host,selectCell,movePart,canMove) {
   const materials = new Map(Object.entries({square:0xd37694,'one-rounded':0xdeb341,'two-rounded':0x5e639e,fillet:0x318da1})
     .map(([key,color])=>[key,new THREE.MeshStandardMaterial({color,roughness:.7})]));
   const sources = new Map();
+  const ghost = new THREE.Group();
+  ghost.name = 'placement-preview';
+  scene.add(ghost);
+  const previewMaterials = [0x218f91,0xd23841].map(color=>new THREE.MeshBasicMaterial({
+    color,transparent:true,opacity:.58,depthWrite:false,depthTest:false
+  }));
+  let ghostPlan = [], ghostKey = '', loadingGhost = false;
+  function clearGhost() {
+    ghostPlan = [];
+    ghostKey = '';
+    if (!ghost.children.length) return;
+    for (const mesh of ghost.children) mesh.geometry.dispose();
+    ghost.clear();
+    draw();
+  }
+  function previewPoint(point) {
+    if (!point || inspection.visible) return clearGhost();
+    showGhost(footprint(Math.round(point.x/PITCH),Math.round(-point.y/PITCH)));
+  }
+  function showGhost(plan) {
+    if (!plan.length || inspection.visible) return clearGhost();
+    ghostPlan = plan;
+    const missing = [...new Set(plan.map(p=>presets.get(p.shape)))].filter(file=>!sources.has(file));
+    if (missing.length) {
+      ghost.visible = false;
+      draw();
+      if (!loadingGhost) {
+        loadingGhost = true;
+        Promise.all(missing.map(async file=>sources.set(file,parseSTL(await loadTechnicSTL(file))))).then(()=>{
+          loadingGhost = false;
+          showGhost(ghostPlan);
+        }).catch(()=>{loadingGhost=false;clearGhost();});
+      }
+      return;
+    }
+    ghost.visible = true;
+    const key = plan.map(p=>[p.shape,p.turn,p.diameter,p.thickness].join('/')).join('|');
+    if (key!==ghostKey) {
+      clearGhost();
+      ghostKey = key;
+      ghostPlan = plan;
+      for (const part of plan) {
+        const geometry = new THREE.BufferGeometry();
+        const positions = pieceMesh({...part,x:0,y:0},new Map(),sources);
+        geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
+        const mesh = new THREE.Mesh(geometry,previewMaterials[0]);
+        mesh.renderOrder = 1;
+        ghost.add(mesh);
+      }
+    }
+    plan.forEach((part,i)=>{
+      const mesh = ghost.children[i];
+      mesh.position.set(part.x*PITCH,-part.y*PITCH,0);
+      mesh.material = previewMaterials[Number(part.blocked)];
+    });
+    draw();
+  }
+
+  const inspection = new THREE.Group();
+  inspection.name = 'disconnected-components';
+  inspection.visible = false;
+  scene.add(inspection);
+  function endInspection() {
+    inspection.visible = false;
+    nav('end-inspection').hidden = true;
+    model.visible = true;
+    for (const mesh of inspection.children) {
+      mesh.geometry.dispose();
+      mesh.material.dispose();
+    }
+    inspection.clear();
+  }
+  nav('end-inspection').onclick = () => { endInspection(); highlight(); };
+  function inspect(components) {
+    endInspection();
+    clearGhost();
+    for (const [i,part] of components.entries()) {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position',new THREE.BufferAttribute(part.vertices,3));
+      geometry.setIndex(new THREE.BufferAttribute(part.triangles,1));
+      geometry.computeVertexNormals();
+      inspection.add(new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({
+        color:new THREE.Color().setHSL((.55+i*.618)%1,.68,.48)
+      })));
+    }
+    model.visible = selectionFrame.visible = false;
+    inspection.visible = true;
+    nav('end-inspection').hidden = false;
+    nav('fit').click();
+    host.scrollIntoView({block:'nearest'});
+  }
+
+  const dimensionPanel = nav('dimensions');
+  function measure() {
+    if (dimensionPanel.hidden) return;
+    const size = new THREE.Vector3();
+    const total = new THREE.Box3().setFromObject(model);
+    nav('size').textContent = total.isEmpty() ? '—' : total.getSize(size).toArray().map(v=>Number(v.toFixed(2))).join(' × ')+' mm';
+    const part = requested?.get(activeCell);
+    const selectedBounds = new THREE.Box3();
+    if (part) for (const mesh of model.children) {
+      if (mesh.userData.cell===activeCell || (part.beam && mesh.userData.beam===part.beam)) selectedBounds.expandByObject(mesh);
+    }
+    selectedBounds.getSize(size);
+    nav('part-length').textContent = selectedBounds.isEmpty() ? '—' : Number(Math.max(size.x,size.y).toFixed(2))+' mm';
+  }
+  nav('measure').onclick = () => {
+    dimensionPanel.hidden = !dimensionPanel.hidden;
+    nav('measure').setAttribute('aria-pressed',String(!dimensionPanel.hidden));
+    measure();
+  };
   const message = document.querySelector('#maker-view-status');
   const selectedMaterial = new THREE.MeshStandardMaterial({color:0x247cdd,roughness:.55});
   const bounds = new THREE.Box3();
@@ -257,7 +389,8 @@ export function createView(host,selectCell,movePart,canMove) {
       mesh.material = chosen ? selectedMaterial : materials.get(mesh.userData.kind);
       if (chosen) bounds.expandByObject(mesh);
     }
-    selectionFrame.visible = !bounds.isEmpty();
+    selectionFrame.visible = !inspection.visible && !bounds.isEmpty();
+    measure();
     if (selectionFrame.visible) bounds.expandByScalar(.55);
     draw();
   }
@@ -276,7 +409,9 @@ export function createView(host,selectCell,movePart,canMove) {
     mesh.userData = {kind,cell,beam};
     model.add(mesh);
   }
-  return async (cells,selection) => {
+  async function update(cells,selection) {
+    clearGhost();
+    if (inspection.visible) endInspection();
     activeCell = selection;
     if (requested === cells) return highlight();
     requested = cells;
@@ -301,5 +436,6 @@ export function createView(host,selectCell,movePart,canMove) {
       requested = undefined;
       message.textContent = '3Dモデルを読み込めませんでした。';
     }
-  };
+  }
+  return {update,inspect,showGhost,clearGhost};
 }

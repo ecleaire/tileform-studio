@@ -608,12 +608,12 @@ try{
   await click('#maker-iso');
   assert.equal((await cameraState()).span,homeCamera.span);
   await click('#maker-top');
-  const screenPoint = (x,y) => evaluate(`(async()=>{
+  const screenPoint = (x,y,z=0) => evaluate(`(async()=>{
     const canvas=document.querySelector('#maker-view canvas');
     canvas.scrollIntoView({block:'center'});
     await new Promise(requestAnimationFrame);
     const camera=window.__tileformScenes.find(s=>s.getObjectByName('technic-assembly')).children.find(obj=>obj.isCamera);
-    const point=camera.position.clone().set(${x},${y},0).project(camera);
+    const point=camera.position.clone().set(${x},${y},${z}).project(camera);
     const box=canvas.getBoundingClientRect();
     return {x:box.left+(point.x+1)*box.width/2,y:box.top+(1-point.y)*box.height/2};
   })()`);
@@ -646,6 +646,39 @@ try{
   await click('#maker-fit');
   assert.ok((await cameraState()).span<homeCamera.span);
   await click('#maker-iso');
+  await click('#maker-top');
+  await click('[data-cell="64"]');
+  await click('#maker-measure');
+  assert.equal(await evaluate("document.querySelector('#maker-part-length').textContent"),'47.8 mm');
+  assert.equal(await evaluate("document.querySelector('#maker-size').textContent"),'47.8 × 7.8 × 6 mm');
+  await click('#maker-copy');
+  const ghostState = () => evaluate(`(()=>{
+    const group=window.__tileformScenes.find(s=>s.getObjectByName('technic-assembly')).getObjectByName('placement-preview');
+    return group.children.map(mesh=>[mesh.position.x,mesh.material.color.getHex()]);
+  })()`);
+  await evaluate("document.querySelector('[data-cell=\"83\"]').dispatchEvent(new PointerEvent('pointerover',{bubbles:true}))");
+  await poll(async()=>(await ghostState()).length===6,'duplicate preview');
+  assert.equal((await ghostState()).filter(([,color])=>color===0xd23841).length,5);
+  await click('[data-cell="83"]');
+  assert.equal(await evaluate("document.querySelectorAll('.maker-cell .maker-piece:not([hidden])').length"),6);
+  const copyPoint = await screenPoint(32,-72), copyDrop = await screenPoint(40,-72);
+  for(const [type,touchPoints] of [['touchStart',[copyPoint]],['touchMove',[copyDrop]],['touchEnd',[]]]) {
+    await send('Input.dispatchTouchEvent',{type,touchPoints});
+  }
+  await poll(()=>evaluate("document.querySelectorAll('.maker-cell .maker-piece:not([hidden])').length===12"),'touch drag to duplicate a beam');
+  assert.equal(await evaluate("document.querySelector('[data-cell=\"194\"]').getAttribute('aria-pressed')"),'true');
+  const copyRecords = await evaluate("JSON.parse(localStorage.getItem('tileform.beta.assembly.v1')).pieces.filter(p=>p.y===9)");
+  assert.ok(copyRecords.length===6 && copyRecords.every(p=>p.diameter===5 && p.thickness===6 && p.direction===0));
+  assert.equal(new Set(copyRecords.map(p=>p.beam)).size,1);
+  await click('#maker-undo');
+  await click('#maker-measure');
+  await click('#maker-front');
+  const sideGrab = await screenPoint(16,-24,3), sideDrop = await screenPoint(24,-24,3);
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...sideGrab});
+  await send('Input.dispatchMouseEvent',{type:'mouseMoved',buttons:1,...sideDrop});
+  await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...sideDrop});
+  assert.equal(await evaluate("document.querySelector('[data-cell=\"64\"] .maker-piece').hidden"),true,'side view drag moves the beam horizontally');
+  await click('#maker-undo');
   await click('#maker-top');
   // Grab the second hole and move the entire beam two rows.
   const grab = await screenPoint(16,-24), drop = await screenPoint(16,-40);
@@ -773,8 +806,10 @@ try{
   const reviewOpen = () => evaluate("document.querySelector('#export-review').open");
   await poll(reviewOpen,'first disconnected export confirmation');
   assert.equal(await evaluate("document.querySelector('#export-component-count').textContent"),'2');
-  await click('#export-review form button');
-  await poll(()=>evaluate("!document.querySelector('#maker-export').disabled"),'first confirmation cancelled');
+  await click('#review-inspect');
+  await poll(()=>evaluate("!document.querySelector('#maker-export').disabled"),'inspection returns to editor');
+  assert.equal(await evaluate("window.__tileformScenes.find(s=>s.getObjectByName('technic-assembly')).getObjectByName('disconnected-components').children.length"),2);
+  await click('#maker-end-inspection');
   await evaluate("window.__lastFilename=null");
   await click('#maker-export');
   await poll(reviewOpen,'repeat disconnected export');

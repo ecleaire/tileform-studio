@@ -382,3 +382,7 @@ button:disabled { opacity: .5; cursor: default; }
   background: #fff; color: #28364d; font: 22px/1 system-ui,sans-serif;
 }
 .view-buttons button[aria-pressed=true], .view-buttons button:hover, #view-cube button:hover { background: #dce7fa; }
+
+#maker-dimensions { padding: 4px 16px 12px; font-size: 13px; }
+#maker-dimensions output { font-weight: 650; font-variant-numeric: tabular-nums; }
+.camera-tools button[aria-pressed="true"] { background: var(--accent); }
