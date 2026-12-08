@@ -22,7 +22,7 @@ const fromPieces = pieces => new Map(pieces.map(piece => [cellKey(piece.x, piece
 const shapeNames = {square:'1L 角型','one-rounded':'1L 片端丸型','two-rounded':'1L 両端丸型'};
 const inBoard = value => Number.isInteger(value) && value >= 0 && value < boardSize;
 let cells = fromPieces(example), selected = null, moving = false, exporting = false, focusCell = cellKey(4,4);
-const history = [];
+const history = [], redoHistory = [];
 let refreshView = () => {};
 
 try {
@@ -74,6 +74,7 @@ function render() {
   get('change').disabled = !activeShape || !cells.has(selected) || activeShape==='beam' || Boolean(cells.get(selected)?.beam);
   get('move').setAttribute('aria-pressed',String(moving));
   get('undo').disabled = !history.length;
+  get('redo').disabled = !redoHistory.length;
   get('clear').disabled = !cells.size;
   download.disabled = exporting || !cells.size;
 }
@@ -111,6 +112,7 @@ function orientConnections(layout, previous) {
 }
 
 function edit(next, nextSelection = selected) {
+  redoHistory.length = 0;
   history.push({cells,selected});
   if (history.length > 50) history.shift();
   orientConnections(next,cells);
@@ -280,14 +282,27 @@ get('delete').onclick = () => {
 get('l').onclick = () => edit(fromPieces(example),null);
 get('line').onclick = () => edit(fromPieces(line),null);
 get('clear').onclick = () => edit(new Map(),null);
-get('undo').onclick = () => {
-  ({cells,selected} = history.pop());
+function restoreEdit(from,to) {
+  if (!from.length) return;
+  to.push({cells,selected});
+  ({cells,selected} = from.pop());
   const group = groupOf(cells.get(selected));
   if (group.length) loadBeam(group);
   moving = false;
   status.textContent = '';
   save();
-};
+}
+get('undo').onclick = () => restoreEdit(history,redoHistory);
+get('redo').onclick = () => restoreEdit(redoHistory,history);
+
+document.addEventListener('keydown', event => {
+  if (event.defaultPrevented || event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey)) return;
+  if (document.querySelector('dialog[open]') || event.target.closest('input, textarea, select, [contenteditable]')) return;
+  const key = event.key.toLowerCase();
+  if (key !== 'z' && !(key === 'y' && event.ctrlKey && !event.shiftKey)) return;
+  event.preventDefault();
+  if (!event.repeat) get(key === 'y' || event.shiftKey ? 'redo' : 'undo').click();
+});
 
 function confirmSeparateParts(count) {
   const dialog = document.querySelector('#export-review');

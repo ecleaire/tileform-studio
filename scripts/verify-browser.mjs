@@ -621,6 +621,17 @@ try{
   assert.equal(await evaluate("document.querySelector('#beam-holes').valueAsNumber"),6);
   assert.equal(await evaluate("document.querySelector('[data-cell=\"106\"]').getAttribute('aria-pressed')"),'true');
   await click('#maker-undo');
+  assert.deepEqual(await evaluate("Array.from(document.querySelectorAll('.history-button'),button=>[button.textContent,button.getAttribute('aria-label')])"),[['↩','元に戻す'],['↪','やり直す']]);
+  const otherBeamPresent = () => evaluate("!document.querySelector('[data-cell=\"169\"] .maker-piece').hidden");
+  assert.equal(await otherBeamPresent(),false);
+  await click('#maker-redo');
+  assert.equal(await otherBeamPresent(),true);
+  const historyKey = shift => evaluate(`document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'z',ctrlKey:true,shiftKey:${shift},bubbles:true,cancelable:true}))`);
+  await historyKey(false);
+  assert.equal(await otherBeamPresent(),false);
+  await historyKey(true);
+  assert.equal(await otherBeamPresent(),true);
+  await click('#maker-undo');
   await click('#maker-export');
   await poll(()=>evaluate(`window.__lastFilename==='Tileform_Technic_Assembly_v${version}.stl' && Boolean(window.__lastExport)`),'integrated beam export');
   const exportedMesh = () => evaluate(`(async()=>{
@@ -648,6 +659,7 @@ try{
   })()`);
   assert.deepEqual(await exportedMesh(),{dimensions:[47.8,7.8,6],closed:true,euler:2-2*6});
   await click('#maker-l');
+  assert.equal(await evaluate("document.querySelector('#maker-redo').disabled"),true);
   await click('[name="maker-shape"][value="square"]');
   await evaluate("window.__lastFilename=null");
   assert.equal(await evaluate("document.querySelectorAll('.maker-fillet').length"),0);

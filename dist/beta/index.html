@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>テクニックパーツ設計 | Tileform Studio Beta</title>
   <meta name="description" content="テクニック用ビームを設計し、1Lパーツを組み立ててSTLで書き出せます。">
-  <link rel="stylesheet" href="./beta/technic.css?v=10">
+  <link rel="stylesheet" href="./beta/technic.css?v=11">
   <script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script>
 </head>
 <body class="technic-site">
@@ -21,7 +21,8 @@
   <div class="workspace-heading">
     <h2>テクニックパーツを組み立てる</h2>
     <div class="workspace-actions">
-      <button type="button" id="maker-undo">1手戻す</button>
+      <button type="button" id="maker-undo" class="history-button" aria-label="元に戻す" title="元に戻す" aria-keyshortcuts="Control+Z Meta+Z">↩</button>
+      <button type="button" id="maker-redo" class="history-button" aria-label="やり直す" title="やり直す" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y">↪</button>
       <button type="button" id="maker-export" disabled>STLを書き出す</button>
     </div>
   </div>
@@ -87,6 +88,7 @@
   <h3>追加と移動</h3>
   <p>形を選んで空きマスをクリックすると追加できます。同じ形をもう一度選ぶと、パーツを移動できます。</p>
   <p>移動モードではパーツをドラッグして置き直せます。</p>
+  <p>Ctrl（Macでは⌘）+ Z で1手戻し、Shift を加えるとやり直せます。</p>
   <h3>3Dビュー</h3>
   <p>背景をドラッグして回転し、スクロールで拡大・縮小します。</p>
   <h3>直線ビーム</h3>
@@ -95,13 +97,13 @@
 </dialog>
 <script type="module">
 import {browserSettings} from './settings.js?v=1.9.14-beta.1';
-import {setupLanguage} from './language.js?v=1.9.14-beta.10';
+import {setupLanguage} from './language.js?v=1.9.14-beta.11';
 setupLanguage(() => {}, browserSettings(true));
 const help = document.querySelector('#beta-help');
 const helpButton = document.querySelector('#help-open');
 helpButton.onclick = () => help.showModal();
 help.onclose = () => helpButton.focus();
 </script>
-<script type="module" src="./beta/assembly.js?v=6"></script>
+<script type="module" src="./beta/assembly.js?v=7"></script>
 </body>
 </html>
