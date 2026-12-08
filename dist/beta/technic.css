@@ -287,13 +287,29 @@ button:disabled { opacity: .5; cursor: default; }
 .assembly-view figcaption small { display: inline-block; font-weight: 400; color: #505c70; }
 
 #technic-assembly { padding: 0; overflow: hidden; }
-#technic-assembly > h2 { padding: 18px 22px 0; }
+.workspace-heading, .workspace-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.workspace-heading { justify-content: space-between; padding: 14px 16px; }
+.workspace-actions button, #maker-clear {
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  color: var(--ink);
+}
+.workspace-actions #maker-export { width: auto; margin: 0; background: var(--ink); color: white; }
+#maker-clear { color: #973b3b; }
+.part-tools { min-width: 0; margin: 12px 0; border: 0; padding: 0; }
+.part-tools legend { padding: 0; font-weight: 700; }
+.part-tools .maker-actions { margin: 5px 0; }
+.maker-inspector > details { border-top: 1px solid var(--line); }
+.maker-inspector > details > summary { padding: 10px 0; font-weight: 650; cursor: pointer; }
 #technic-assembly .assembly-editor { grid-template-columns: minmax(0, 1fr) minmax(240px, 30%); gap: 0; }
 .assembly-editor > p { padding: 0 22px 12px; }
 .assembly-view { position: relative; margin: 0; background: #edf2f7; }
 .assembly-view figcaption { padding: 10px 16px; border-top: 1px solid var(--line); }
 #maker-view { height: clamp(330px, 45vw, 560px); border: 0; border-radius: 0; }
-.camera-tools { display: flex; gap: 4px; padding: 8px 16px; }
+.camera-tools { display: flex; flex-wrap: wrap; gap: 4px; padding: 8px 16px; }
 .camera-tools button, .plan-view summary { color: var(--ink); font: inherit; cursor: pointer; }
 .camera-tools button { border: 1px solid var(--line); border-radius: 5px; background: white; padding: 5px 10px; }
 .maker-inspector { padding: 15px; border: 1px solid var(--line); border-width: 1px 0 0 1px; }

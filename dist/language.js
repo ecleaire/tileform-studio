@@ -46,7 +46,7 @@ const english = {
   "L字の例": "L-shaped example",
   "直線の例": "Straight example",
   "全消去": "Clear all",
-  "組み立てたパーツのSTLをダウンロード": "Download assembled part STL",
+  "STLを書き出す": "Export STL", "選択中のパーツ": "Selected part", "配置例・全消去": "Examples and reset",
   "移動先の空きマスを選んでください。": "Select an empty cell to move the part.",
   "組み立てた形状を計算中…": "Generating the assembled part…",
   "パーツの向きと位置を調整し、ひとつにつながるように配置してください。": "Adjust part positions and orientations to make one connected piece.",

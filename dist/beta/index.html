@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>テクニックパーツ設計 | Tileform Studio Beta</title>
   <meta name="description" content="テクニック用ビームを設計し、1Lパーツを組み立ててSTLで書き出せます。">
-  <link rel="stylesheet" href="./beta/technic.css?v=9">
+  <link rel="stylesheet" href="./beta/technic.css?v=10">
   <script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script>
 </head>
 <body class="technic-site">
@@ -18,7 +18,13 @@
 </header>
 <main class="technic-workspace">
 <section id="technic-assembly">
-  <h2>テクニックパーツを組み立てる</h2>
+  <div class="workspace-heading">
+    <h2>テクニックパーツを組み立てる</h2>
+    <div class="workspace-actions">
+      <button type="button" id="maker-undo">1手戻す</button>
+      <button type="button" id="maker-export" disabled>STLを書き出す</button>
+    </div>
+  </div>
   <div class="assembly-editor">
     <figure class="assembly-view">
       <figcaption><span id="maker-mode" role="status">移動モード</span> · 3Dビュー</figcaption>
@@ -45,20 +51,23 @@
         <div id="direction-panel" role="tabpanel" aria-labelledby="direction-tab" hidden><select id="beam-direction" aria-label="配置方向"><option value="0">右へ</option><option value="1">下へ</option><option value="2">左へ</option><option value="3">上へ</option></select></div>
         <p id="beam-length"></p><button id="beam-apply" type="button" hidden>選択したビームに適用</button>
       </div>
-      <details class="plan-view" open><summary>平面図</summary><div id="maker-grid" role="group" aria-label="テクニックパーツの配置"></div></details>
-    <div class="maker-actions">
-      <button type="button" id="maker-change">形状変更</button>
-      <button type="button" id="maker-rotate">90°回転</button>
-      <button type="button" id="maker-move" aria-pressed="false">移動</button>
-      <button type="button" id="maker-delete">削除</button>
-    </div>
-    <div class="maker-actions">
-      <button type="button" id="maker-l">L字の例</button>
-      <button type="button" id="maker-line">直線の例</button>
-      <button type="button" id="maker-clear">全消去</button>
-      <button type="button" id="maker-undo">1手戻す</button>
-    </div>
-    <button type="button" id="maker-export" class="secondary-button" disabled>組み立てたパーツのSTLをダウンロード</button>
+      <fieldset class="part-tools">
+        <legend>選択中のパーツ</legend>
+        <div class="maker-actions">
+          <button type="button" id="maker-move" aria-pressed="false">移動</button>
+          <button type="button" id="maker-rotate">90°回転</button>
+          <button type="button" id="maker-change">形状変更</button>
+          <button type="button" id="maker-delete">削除</button>
+        </div>
+      </fieldset>
+      <details class="plan-view"><summary>平面図</summary><div id="maker-grid" role="group" aria-label="テクニックパーツの配置"></div></details>
+      <details class="layout-options"><summary>配置例・全消去</summary>
+        <div class="maker-actions">
+          <button type="button" id="maker-l">L字の例</button>
+          <button type="button" id="maker-line">直線の例</button>
+        </div>
+        <button type="button" id="maker-clear">全消去</button>
+      </details>
     <p id="maker-status" role="status"></p>
     </div>
   </div>
@@ -86,7 +95,7 @@
 </dialog>
 <script type="module">
 import {browserSettings} from './settings.js?v=1.9.14-beta.1';
-import {setupLanguage} from './language.js?v=1.9.14-beta.9';
+import {setupLanguage} from './language.js?v=1.9.14-beta.10';
 setupLanguage(() => {}, browserSettings(true));
 const help = document.querySelector('#beta-help');
 const helpButton = document.querySelector('#help-open');

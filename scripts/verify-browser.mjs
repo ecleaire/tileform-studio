@@ -545,7 +545,14 @@ try{
   assert.equal(await evaluate('location.href'),origin+'/beta/');
   assert.equal(await evaluate("document.querySelector('#normal-link').textContent"),'通常版に戻る');
   assert.equal(await evaluate("document.querySelector('#split-panel,#canvas-wrap,#rows,#export')===null"),true);
-  assert.equal(await evaluate("['#maker-view','#maker-grid'].every(s=>document.querySelector(s).checkVisibility())"),true);
+  assert.equal(await evaluate("!document.querySelector('.plan-view').open && !document.querySelector('.layout-options').open"),true);
+  for(const width of [320,1280]){
+    await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width<700});
+    assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth && ['#maker-view','#maker-export','#maker-undo'].every(s=>document.querySelector(s).checkVisibility())"),true);
+  }
+  await click('.plan-view summary');
+  await click('.layout-options summary');
+  assert.equal(await evaluate("['#maker-grid','#maker-clear'].every(s=>document.querySelector(s).checkVisibility())"),true);
   assert.deepEqual(await evaluate("performance.getEntriesByType('resource').map(entry=>new URL(entry.name).pathname).filter(path=>/\\/(app|split-panel|split-preview)\\.js$|\\/assets\\/(v[23]\\/)?(corner|edge|center)\\.stl$/.test(path))"),[]);
   assert.equal(await evaluate("document.querySelector('#beta-help').checkVisibility()"),false);
   await click('#help-open');
