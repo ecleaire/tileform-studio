@@ -1,13 +1,14 @@
 import './history-dialog.js?v=1.9.14';
-import {setupSplitPanel} from './split-panel.js?v=1.9.14';
+import {setupSplitPanel} from './split-panel.js?v=1.9.14-beta.1';
 import {drawSplitPreview} from './split-preview.js?v=1.9.14';
-import {tr, setupLanguage} from './language.js?v=1.9.14';
+import {tr, setupLanguage} from './language.js?v=1.9.14-beta.1';
 import * as THREE from 'three';
 import {OrbitControls} from './vendor/OrbitControls.js';
 import {placements,parseSTL,PITCH,HEIGHT,stepSize,maxTileSize,tileSpan} from './core.js?v=1.9.14';
-import {DEFAULT_SETTINGS,SETTINGS_KEY,readSettings,writeSettings} from './settings.js?v=1.9.14';
+import {browserSettings,DEFAULT_SETTINGS,SETTINGS_KEY,readSettings,writeSettings} from './settings.js?v=1.9.14-beta.1';
 const $=s=>document.querySelector(s),$$=s=>document.querySelectorAll(s);
-let restored;try{restored=readSettings(localStorage);}catch{restored={...DEFAULT_SETTINGS};}
+const storage=browserSettings(document.documentElement.hasAttribute('data-beta'));
+const restored=readSettings(storage);
 const state={...restored,explode:false,view:'iso'},sources={},geometries={},outlines={},materials={},meshes=[];
 const sourceSets={v2:{},'v3.2':{},v4:{}},geometrySets={v2:{},'v3.2':{},v4:{}},outlineSets={v2:{},'v3.2':{},v4:{}};
 const span=count=>tileSpan(count,state.modelVersion);
@@ -44,7 +45,7 @@ floorToggle.onclick=()=>{
   saveSettings();
 };
 function saveSettings(){
-  let saved=false;try{saved=writeSettings(localStorage,state);}catch{}
+  const saved=writeSettings(storage,state);
   $('#settings-note').textContent=saved?'サイズ・モデル・見え方・プリンター設定は、このブラウザに自動保存します。':'このブラウザでは設定を保存できません。現在の設定はこの画面で使えます。';
 }
 function lighting(s){s.add(new THREE.AmbientLight(0xffffff,1.3));const a=new THREE.DirectionalLight(0xffffff,3);a.position.set(-20,-30,65);s.add(a);const b=new THREE.DirectionalLight(0xffffff,1);b.position.set(35,20,15);s.add(b);}
@@ -214,6 +215,7 @@ $('#plate-max').onclick=()=>{
 $('#plate-preset').onchange=e=>{const preset=platePresets.find(p=>p[0]===e.target.value);if(preset){$('#plate-width').value=preset[2];$('#plate-depth').value=preset[3];}applyPlateInput();};
 $$('#plate-width,#plate-depth').forEach(input=>input.addEventListener('input',()=>{$('#plate-preset').value='custom';applyPlateInput();}));
 const syncSplit = setupSplitPanel({
+  storage,
   getSize:()=>({rows:state.rows,cols:state.cols,modelVersion:state.modelVersion,plateWidth:state.plateWidth,plateDepth:state.plateDepth}),
   download:piece=>exportSTL('stl',piece),
   onPreview:(preview,fromSync)=>{
@@ -332,9 +334,9 @@ $('#settings-reset').onclick=()=>{
   updateFloorVisibility();syncSplit(!loaded,true);
   $('#rows').value=state.rows;$('#cols').value=state.cols;$('#plate-width').value=state.plateWidth;$('#plate-depth').value=state.plateDepth;$('#plate-preset').value=state.platePreset;$('#color-toggle').checked=false;$('#explode-toggle').checked=false;
   updateModelSelection();setRelief(state.relief);if(loaded)activateModel();setModelColor(state.modelColor);applyPlateInput();applyInput();if(loaded)setView('iso');
-  try{localStorage.removeItem(SETTINGS_KEY);}catch{}
+  try{storage.removeItem(SETTINGS_KEY);}catch{}
 };
-setupLanguage(()=>{syncSplit(!loaded||busy||Boolean($('#input-error').textContent));if(loaded)dimensionLines();});
+setupLanguage(()=>{syncSplit(!loaded||busy||Boolean($('#input-error').textContent));if(loaded)dimensionLines();},storage);
 try{
   init();await Promise.all(['v4','v3.2','v2'].flatMap(version=>['corner','edge','center'].map(async type=>{
     const path=version==='v4'?'./assets/':version==='v3.2'?'./assets/v3/':'./assets/v2/';

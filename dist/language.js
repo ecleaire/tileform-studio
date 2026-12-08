@@ -1,4 +1,20 @@
 const english = {
+  "ベータ版を試す": "Try the beta",
+  "通常版に戻る": "Back to the standard version",
+  "タイル分割・テクニックパーツ設計ベータ | Tileform Studio": "Tile Splitting and Technic Part Designer Beta | Tileform Studio",
+  "1手戻す": "Undo last split",
+  "テクニック用ビームを作る": "Design a Technic beam",
+  "LEGO®テクニックの丸ピン向けの直線ビームです。穴の間隔は8 mmです。": "Design a straight beam for round LEGO® Technic pins. The holes are spaced 8 mm apart.",
+  "穴の数": "Hole count",
+  "穴径 (mm)": "Hole diameter (mm)",
+  "厚さ (mm)": "Thickness (mm)",
+  "ビームの上面プレビュー": "Top view of the beam",
+  "ビームのSTLをダウンロード": "Download beam STL",
+  "実物との嵌合は試し刷りで確認し、必要に応じて穴径を調整してください。": "Test the fit with a sample print and adjust the hole diameter as needed.",
+  "各入力欄に表示された範囲の値を入力してください。": "Enter values within the range shown for each field.",
+  "ビームを作成中…": "Generating the beam…",
+  "ビームのダウンロードを開始しました。": "The beam download has started.",
+  "ビームを出力できませんでした。再試行してください。": "The beam could not be exported. Try again.",
   "タイルの構成": "Tile parts",
   "保存した分割を復元しました。": "Your saved split was restored.",
   "3Dプリント用タイル設計・STL作成 | Tileform Studio": "3D Printable Brick Tile Designer and STL Export | Tileform Studio",
@@ -17,7 +33,7 @@ const english = {
   "縦の分割数を減らす": "Decrease splits down",
   "縦の分割数を増やす": "Increase splits down",
   "分割をやり直す": "Start splitting again",
-  "タイル全体に戻しました。「1つ戻す」で分割を復元できます。": "Returned to the whole tile. Use Undo to restore the split.",
+  "タイル全体に戻しました。直前の操作を取り消すと分割を復元できます。": "Returned to the whole tile. Use Undo to restore the split.",
   "直前の操作を取り消しました。": "Last action undone.",
   "先行機能": "Early access",
   "分割機能は試験公開中です。今後、操作や表示が変わることがあります。": "Tile splitting is in early access. Controls and display may change.",
@@ -279,7 +295,8 @@ function update(root) {
   for (const node of root.childNodes) update(node);
 }
 
-export function setupLanguage(onChange) {
+export function setupLanguage(onChange, storage) {
+  const title = document.title;
   const toggle = document.querySelector('#language-toggle');
   const englishHelp = document.querySelector('[data-en-help]');
   const japaneseHelp = document.querySelector('[data-ja-help]');
@@ -302,23 +319,23 @@ export function setupLanguage(onChange) {
     englishHelp.hidden = !value;
     japaneseHelp.hidden = value;
     update(document.body);
-    document.title = tr('3Dプリント用タイル設計・STL作成 | Tileform Studio');
+    document.title = tr(title);
     observe();
     onChange();
   }
   let preferred = 'ja';
-  try { preferred = localStorage.getItem('tileform.language') || 'ja'; } catch {}
+  try { preferred = storage.getItem('tileform.language') || 'ja'; } catch {}
   const url = new URL(location.href);
   const requested = url.searchParams.get('lang');
   if (requested === 'ja' || requested === 'en') {
     preferred = requested;
-    try { localStorage.setItem('tileform.language',requested); } catch {}
+    try { storage.setItem('tileform.language',requested); } catch {}
     url.searchParams.delete('lang');
     history.replaceState(history.state,'',url);
   }
   setLanguage(preferred === 'en');
   toggle.onclick = () => {
     setLanguage(!inEnglish);
-    try { localStorage.setItem('tileform.language',document.documentElement.lang); } catch {}
+    try { storage.setItem('tileform.language',document.documentElement.lang); } catch {}
   };
 }

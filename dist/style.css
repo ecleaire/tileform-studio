@@ -217,3 +217,16 @@ body{font-size:16px}.presets{display:grid;grid-template-columns:repeat(3,minmax(
   #split-panel :is(button,input,select),
   .workspace:has(#split-panel[open]) #split-output h3{scroll-margin-top:12px}
 }
+
+.edition-nav {
+  padding: 5px clamp(12px, 3vw, 36px);
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  font-size: 14px;
+}
+.edition-nav a {
+  display: inline-block;
+  padding: 4px 0;
+  color: #43533d;
+  text-underline-offset: .2em;
+}

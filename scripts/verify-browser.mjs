@@ -23,7 +23,7 @@ const assetRequests=[],root=resolve('dist'),mime={'.html':'text/html','.xml':'ap
 const server=createHttpServer((req,res)=>{
  const url=new URL(req.url,'http://localhost');
  if(url.pathname==='/warmup.html'){res.writeHead(200,{'Content-Type':'text/html'});res.end('<!doctype html><title>Cache warmup</title>');return;}
- const path=resolve(root,'.'+(url.pathname==='/'?'/index.html':url.pathname));
+ const path=resolve(root,'.'+(url.pathname.endsWith('/')?url.pathname+'index.html':url.pathname));
  if(!path.startsWith(root+sep)){res.writeHead(403);res.end();return;}
  try{
   const model=/\/assets\/(?:(?:v2|v3)\/)?(corner|edge|center)\.stl$/.test(url.pathname);
@@ -52,11 +52,12 @@ async function poll(check,title,timeout=30000){
 }
 try{
   if(publicSite){
+    const betaPage=readFileSync(join(root,'beta/index.html'),'utf8');
     await poll(async()=>{
-      const response=await fetch(origin+'/?verify='+version,{signal:AbortSignal.timeout(10000),cache:'no-store'});
-      return response.ok&&(await response.text()).includes('v'+version);
-    },'published version '+version,180000);
-    for(const file of ['typography.css','guide.html','en.html','guide.css','sitemap.xml','changelog.html','changelog.css','history-dialog.js','history-dialog.css','formats.js','app.js','core.js','settings.js','split.js','split-panel.js','split-preview.js','language.js','export-worker.js','solid.js','style.css','assets/corner.stl','assets/edge.stl','assets/center.stl','assets/v2/corner.stl','assets/v2/edge.stl','assets/v2/center.stl','assets/v3/corner.stl','assets/v3/edge.stl','assets/v3/center.stl','vendor/manifold.wasm']){
+      const response=await fetch(origin+'/beta/?verify='+version,{signal:AbortSignal.timeout(10000),cache:'no-store'});
+      return response.ok&&(await response.text())===betaPage;
+    },'published beta for '+version,180000);
+    for(const file of ['index.html','beta/technic.js','beta/technic.css','typography.css','guide.html','en.html','guide.css','sitemap.xml','changelog.html','changelog.css','history-dialog.js','history-dialog.css','formats.js','app.js','core.js','settings.js','split.js','split-panel.js','split-preview.js','language.js','export-worker.js','solid.js','style.css','assets/corner.stl','assets/edge.stl','assets/center.stl','assets/v2/corner.stl','assets/v2/edge.stl','assets/v2/center.stl','assets/v3/corner.stl','assets/v3/edge.stl','assets/v3/center.stl','vendor/manifold.wasm']){
       const response=await fetch(origin+'/'+file+'?v='+version,{signal:AbortSignal.timeout(15000),cache:'no-store'});
       assert.equal(response.status,200,'published '+file);
       const digest=buffer=>createHash('sha256').update(buffer).digest('hex');
@@ -534,6 +535,88 @@ try{
   assert.equal(await evaluate("document.querySelector('#split-output').hidden"),true);
   await click('#split-undo');
   assert.deepEqual(await counts(),[['3,4',1],['2,4',1],['5,4',3]]);
+
+  const standardSettings = () => evaluate("['settings.v1','split.v1','language'].map(key=>localStorage.getItem('tileform.'+key))");
+  const standardBeforeBeta = await standardSettings();
+  assert.equal(await evaluate("document.querySelector('#beta-link').textContent"),'ベータ版を試す');
+  await click('#beta-link');
+  const betaReady = "location.pathname.endsWith('/beta/') && document.querySelector('#model-status')?.textContent.includes('自動配置済み') && !document.querySelector('#export')?.disabled";
+  await poll(()=>evaluate(betaReady),'beta from the standard app');
+  assert.equal(await evaluate('location.href'),origin+'/beta/');
+  assert.equal(await evaluate("document.querySelector('#normal-link').textContent"),'通常版に戻る');
+  assert.equal(await evaluate("document.querySelector('#project-name').textContent"),'Tile_2×4');
+  assert.equal(await evaluate("document.querySelector('#split-output').hidden"),true);
+  assert.deepEqual(await counts(),[['4,2',1]]);
+  await setField('rows','8');
+  await setField('cols','10');
+  await click('#split-panel>summary');
+  await click('[data-split-counts="2,2"]');
+  await click('#split-confirm');
+  assert.deepEqual(await counts(),[['5,4',4]]);
+  assert.equal(await evaluate("document.querySelectorAll('#split-map .split-piece').length"),4);
+
+  await click('[data-method="boundary"]');
+  const manualCut = await evaluate(`(async()=>{
+    const line = document.querySelector('#split-map .split-boundary.x[data-offset="2"]');
+    line.scrollIntoView({block:'center'});
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+    const rect = line.getBoundingClientRect();
+    return {x:rect.x+rect.width/2,y:rect.y+rect.height/2};
+  })()`);
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',clickCount:1,...manualCut});
+  await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...manualCut});
+  await click('#split-confirm');
+  assert.deepEqual(await counts(),[['2,4',1],['3,4',1],['5,4',3]]);
+  assert.equal(await evaluate("document.querySelector('#split-undo').textContent"),'1手戻す');
+  await click('#split-undo');
+  assert.deepEqual(await counts(),[['5,4',4]]);
+
+  await click('#technic>summary');
+  await setField('beam-holes','17');
+  assert.equal(await evaluate("document.querySelector('#beam-export').disabled"),true);
+  await setField('beam-holes','6');
+  await setField('beam-diameter','5');
+  await setField('beam-thickness','6');
+  assert.equal(await evaluate("document.querySelector('#beam-size').textContent"),'47.8 × 7.8 × 6 mm');
+  await click('#beam-export');
+  await poll(()=>evaluate("window.__lastFilename==='Tileform_Technic_Beam_6-holes_5mm_6mm.stl' && Boolean(window.__lastExport)"),'beam STL download');
+  const beamMesh = await evaluate(`(async()=>{
+    const view = new DataView(await window.__lastExport.arrayBuffer());
+    const triangles = view.getUint32(80,true), vertices = new Set(), edges = new Map();
+    const min = [Infinity,Infinity,Infinity], max = [-Infinity,-Infinity,-Infinity];
+    for (let face=0;face<triangles;face++) {
+      const points = Array.from({length:3},(_,vertex)=>Array.from({length:3},(_,axis)=>{
+        const value = view.getFloat32(96+face*50+vertex*12+axis*4,true);
+        min[axis] = Math.min(min[axis],value);
+        max[axis] = Math.max(max[axis],value);
+        return value;
+      }).join(','));
+      for (let index=0;index<3;index++) {
+        vertices.add(points[index]);
+        const edge = [points[index],points[(index+1)%3]].sort().join('|');
+        edges.set(edge,(edges.get(edge)||0)+1);
+      }
+    }
+    return {
+      dimensions: max.map((value,axis)=>Number((value-min[axis]).toFixed(3))),
+      closed: [...edges.values()].every(count=>count===2),
+      euler: vertices.size-edges.size+triangles
+    };
+  })()`);
+  assert.deepEqual(beamMesh,{dimensions:[47.8,7.8,6],closed:true,euler:2-2*6});
+  await click('#language-toggle');
+  assert.equal(await evaluate("document.querySelector('#normal-link').textContent"),'Back to the standard version');
+  assert.deepEqual(await standardSettings(),standardBeforeBeta);
+  await click('#language-toggle');
+  await reloadReady('beta settings reloaded');
+  assert.deepEqual(await counts(),[['5,4',4]]);
+  assert.deepEqual(await evaluate("['holes','diameter','thickness'].map(id=>document.querySelector('#beam-'+id).valueAsNumber)"),[6,5,6]);
+  await click('#normal-link');
+  await poll(()=>evaluate("Boolean(document.querySelector('#beta-link')) && !document.querySelector('#export')?.disabled"),'standard app from beta');
+  assert.deepEqual(await standardSettings(),standardBeforeBeta);
+  assert.deepEqual(await counts(),[['3,4',1],['2,4',1],['5,4',3]]);
+  console.log('Beta browser checks passed: navigation, four 5×4 pieces from 10×8, manual split and undo, isolated settings, Technic beam STL');
+
   await evaluate("localStorage.setItem('tileform.settings.v1','broken JSON')");
   await reloadReady('corrupt settings fallback');
   assert.equal(await evaluate("document.querySelector('#project-name').textContent"),'Tile_2×4');

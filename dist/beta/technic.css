@@ -1,0 +1,46 @@
+#technic > summary {
+  margin-bottom: 8px;
+}
+#beam-form p {
+  margin: 8px 0;
+  font-size: 14px;
+}
+.beam-fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  font-size: 14px;
+}
+.beam-fields label {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+}
+.beam-fields input {
+  width: 100%;
+  min-width: 0;
+  padding: 5px;
+  border: 1px solid #aeb9a7;
+  border-radius: 5px;
+  background: #fffefa;
+}
+.beam-fields input[aria-invalid="true"] {
+  border-color: #a24329;
+}
+#beam-preview {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-top: 12px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: #f1f3ed;
+}
+#beam-size {
+  display: block;
+  margin: 6px 0 10px;
+  font-size: 14px;
+}
+#beam-status:empty {
+  display: none;
+}

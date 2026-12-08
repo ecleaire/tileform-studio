@@ -1,5 +1,13 @@
 export const SETTINGS_KEY='tileform.settings.v1';
 const SPLIT_KEY='tileform.split.v1';
+export function browserSettings(beta){
+  const key=beta ? name=>name.replace(/^tileform\./,'tileform.beta.') : name=>name;
+  return {
+    getItem: name=>localStorage.getItem(key(name)),
+    setItem: (name,value)=>localStorage.setItem(key(name),value),
+    removeItem: name=>localStorage.removeItem(key(name))
+  };
+}
 export const DEFAULT_SETTINGS=Object.freeze({rows:2,cols:4,color:false,modelColor:'#adb4bc',plateWidth:180,plateDepth:180,platePreset:'a1-mini',modelVersion:'v4',relief:true,showFloor:true});
 export function readSettings(storage){
  try{

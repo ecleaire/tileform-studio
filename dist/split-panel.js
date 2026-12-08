@@ -1,9 +1,9 @@
 import {maxTileSize, tileSpan} from './core.js?v=1.9.14';
 import {wholeTile, splitTile, groupPieces, getPlateFit, suggestPlateSplit} from './split.js?v=1.9.14';
-import {tr} from './language.js?v=1.9.14';
-import {readSplitLayout, writeSplitLayout} from './settings.js?v=1.9.14';
+import {tr} from './language.js?v=1.9.14-beta.1';
+import {readSplitLayout, writeSplitLayout} from './settings.js?v=1.9.14-beta.1';
 
-export function setupSplitPanel({getSize, download, onPreview}) {
+export function setupSplitPanel({storage, getSize, download, onPreview}) {
   const panel = document.querySelector('#split-panel');
   const get = id => panel.querySelector('#split-' + id);
   const map = get('map'), select = get('piece'), across = get('across'), down = get('down');
@@ -274,7 +274,7 @@ export function setupSplitPanel({getSize, download, onPreview}) {
     method = 'suggestions';
     selectPiece(0);
     undo.focus({preventScroll:true});
-    message.textContent = 'タイル全体に戻しました。「1つ戻す」で分割を復元できます。';
+    message.textContent = 'タイル全体に戻しました。直前の操作を取り消すと分割を復元できます。';
   };
   undo.onclick = () => {
     if (!history.length || locked) return;
@@ -287,14 +287,14 @@ export function setupSplitPanel({getSize, download, onPreview}) {
     message.textContent = '直前の操作を取り消しました。';
   };
   function saveLayout(){
-    try{writeSplitLayout(localStorage,size,pieces);}catch{}
+    writeSplitLayout(storage,size,pieces);
   }
   function sync(disabled, reset = false) {
     const next = getSize();
     if (reset || !size || size.cols !== next.cols || size.rows !== next.rows) {
       let restored = null;
       if (!size && !reset) {
-        try{restored = readSplitLayout(localStorage,next);}catch{}
+        restored = readSplitLayout(storage,next);
       }
       size = next;
       pieces = restored || [wholeTile(size.cols, size.rows)];
