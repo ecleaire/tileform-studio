@@ -1,5 +1,5 @@
 import {binarySTL, indexedMesh, parseSTL, PITCH} from '../core.js?v=1.9.14';
-import {partWidth, presets} from './technic-assets.js';
+import {partWidth, modelFile} from './technic-assets.js?v=2';
 
 export const workspaceSize = 175;
 export const boardSize = Math.floor(workspaceSize / PITCH);
@@ -20,7 +20,7 @@ export function insideCorners(cells) {
       if (neighbors.filter(Boolean).length !== 3) continue;
       const ready = neighbors.every((piece, index) => !piece
         || (index + 2 - piece.turn + 4) % 4 >= roundedCorners[piece.shape]);
-      if (ready) corners.push({x, y, thickness:Math.min(...neighbors.filter(Boolean).map(piece=>piece.thickness ?? partWidth)), turn:(neighbors.indexOf(undefined) + 3) % 4});
+      if (ready) corners.push({x, y, thickness:Math.min(...neighbors.filter(Boolean).map(piece=>piece.bore==='horizontal' ? partWidth : piece.thickness ?? partWidth)), turn:(neighbors.indexOf(undefined) + 3) % 4});
     }
   }
   return corners;
@@ -42,22 +42,33 @@ function closeSeam(value, negative, positive) {
   return value + Math.sign(value) * blend * (PITCH / 2 - half + overlap);
 }
 
-export function pieceMesh({x, y, shape, turn, diameter=4.9, thickness=partWidth}, cells, sources) {
+export function pieceMesh(piece, cells, sources) {
+  const {x,y,turn,thickness=partWidth} = piece;
+  const horizontal = piece.bore==='horizontal';
   const left = x > 0 && cells.has(cellKey(x-1, y));
   const right = x < boardSize-1 && cells.has(cellKey(x+1, y));
   const top = cells.has(cellKey(x, y-1));
   const bottom = cells.has(cellKey(x, y+1));
-  const {positions, size} = sources.get(presets.get(shape));
+  const {positions, size} = sources.get(modelFile(piece));
   const result = new Float32Array(positions.length);
   for (let i = 0; i < positions.length; i += 3) {
     const px = positions[i] + 4 - size[0]/2, py = positions[i+1] + 4 - size[1]/2;
-    const radius = Math.hypot(px,py);
-    // Resize the bore ring, preserving the counterbore and the outside envelope.
-    const scale = diameter !== 4.9 && Math.abs(radius-2.45)<.001 ? diameter/(2*radius) : 1;
-    const [dx, dy] = rotate(px*scale, py*scale, turn);
+    let dx, dy, z;
+    if (horizontal) {
+      // The supplied side model is bored along Y. Turn beam ends within the XZ
+      // profile so their rounded ends face out and all holes stay parallel.
+      const direction = piece.beam ? piece.direction : turn;
+      const profileTurn = piece.beam ? (turn-direction+4)%4 : 0;
+      const [along,up] = rotate(px,positions[i+2]-size[2]/2,profileTurn);
+      [dx,dy] = rotate(along,py*thickness/partWidth,direction);
+      z = up + size[2]/2;
+    } else {
+      [dx,dy] = rotate(px,py,turn);
+      z = positions[i+2]*thickness/partWidth;
+    }
     result[i] = x * PITCH + closeSeam(dx, left, right);
     result[i+1] = -y * PITCH + closeSeam(dy, bottom, top);
-    result[i+2] = positions[i+2] * thickness/partWidth;
+    result[i+2] = z;
   }
   return result;
 }

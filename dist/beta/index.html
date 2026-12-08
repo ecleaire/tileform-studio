@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>テクニックパーツ設計 | Tileform Studio Beta</title>
   <meta name="description" content="テクニック用ビームを設計し、1Lパーツを組み立ててSTLで書き出せます。">
-  <link rel="stylesheet" href="./beta/technic.css?v=14">
+  <link rel="stylesheet" href="./beta/technic.css?v=15">
   <script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script>
 </head>
 <body class="technic-site">
@@ -64,12 +64,14 @@
         <button type="button" name="maker-shape" value="two-rounded" aria-pressed="false"><span class="shape-icon maker-piece" data-shape="two-rounded" aria-hidden="true"></span><span>1L 両端丸型</span></button>
         <button type="button" name="maker-shape" value="beam" aria-pressed="false"><span class="beam-icon" aria-hidden="true"></span><span>直線ビーム</span></button>
       </fieldset>
+      <div id="maker-bore" hidden><label><span id="maker-bore-label">穴の向き</span><select id="maker-bore-axis">
+        <option value="" hidden disabled>複数の向き</option><option value="vertical">上向き（5.0 mm）</option><option value="horizontal">横向き（4.9 mm）</option>
+      </select></label></div>
       <div id="beam-options" hidden>
         <div role="tablist" aria-label="直線ビーム"><button type="button" role="tab" id="length-tab" aria-controls="length-panel" aria-selected="true">長さ・寸法</button><button type="button" role="tab" id="direction-tab" aria-controls="direction-panel" aria-selected="false">配置方向</button></div>
         <div id="length-panel" role="tabpanel" aria-labelledby="length-tab">
           <label>長さ（穴数）<input id="beam-holes" type="number" min="2" max="21" step="1" value="4" required></label>
           <details id="beam-advanced"><summary>詳細設定</summary><div class="beam-fields">
-          <label>穴径 (mm)<input id="beam-diameter" type="number" min="4" max="5.6" step=".1" value="4.9" required></label>
           <label>厚さ (mm)<input id="beam-thickness" type="number" min="2" max="12" step=".1" value="7.8" required></label>
           </div></details>
         </div>
@@ -129,18 +131,18 @@
   <p>キューブの面で視点を選び、⌂でホーム視点、⛶でパーツ全体を表示します。◈で平行投影と透視投影を切り替えます。</p>
   <p>背景をドラッグして回転し、スクロールで拡大・縮小します。</p>
   <h3>直線ビーム</h3>
-  <p>長さは穴数で指定します。穴径と厚さは「詳細設定」で変更できます。</p>
+  <p>長さは穴数で指定します。厚さは「詳細設定」で変更できます。穴径は向きに合わせて自動で切り替わります。</p>
   <form method="dialog"><button autofocus>閉じる</button></form>
 </dialog>
 <script type="module">
 import {browserSettings} from './settings.js?v=1.9.14-beta.1';
-import {setupLanguage} from './language.js?v=1.9.14-beta.14';
+import {setupLanguage} from './language.js?v=1.9.14-beta.15';
 setupLanguage(() => {}, browserSettings(true));
 const help = document.querySelector('#beta-help');
 const helpButton = document.querySelector('#help-open');
 helpButton.onclick = () => help.showModal();
 help.onclose = () => helpButton.focus();
 </script>
-<script type="module" src="./beta/assembly.js?v=12"></script>
+<script type="module" src="./beta/assembly.js?v=13"></script>
 </body>
 </html>

@@ -1,8 +1,8 @@
 import {browserSettings} from '../settings.js?v=1.9.14-beta.1';
-import {loadTechnicSTL, presets} from './technic-assets.js';
-import {boardSize, buildAssembly, cellKey, filletFile, insideCorners} from './assembly-solid.js?v=5';
+import {loadTechnicSTL, presets, modelFile, boreDiameter} from './technic-assets.js?v=2';
+import {boardSize, buildAssembly, cellKey, filletFile, insideCorners} from './assembly-solid.js?v=6';
 
-import {directions as steps,parseProject,serializeProject} from './project.js?v=1';
+import {directions as steps,parseProject,serializeProject} from './project.js?v=2';
 import {PITCH} from '../core.js?v=1.9.14';
 const storage = browserSettings(true);
 const key = 'tileform.assembly.v1';
@@ -25,7 +25,7 @@ const shapeNames = {square:'1L 角型','one-rounded':'1L 片端丸型','two-roun
 const inBoard = value => Number.isInteger(value) && value >= 0 && value < boardSize;
 let cells = fromPieces(example), selected = null, moving = false, exporting = false, focusCell = cellKey(4,4);
 const history = [], redoHistory = [];
-let copying = false, view;
+let copying = false, view, placementBore = 'vertical';
 let tool = '', start = null, batch = new Set();
 const prompts = {
   range:['範囲の始点を選んでください。','範囲の対角を選んでください。'],
@@ -58,7 +58,7 @@ try {
   const saved = legacy ? record : record?.pieces;
   if (Array.isArray(saved) && saved.length <= boardSize ** 2 && saved.every(piece => inBoard(piece?.x)
     && inBoard(piece.y) && presets.has(piece.shape) && [0,1,2,3].includes(piece.turn))) {
-    cells = fromPieces(saved);
+    cells = fromPieces(saved.map(p=>p.beam ? {...p,diameter:boreDiameter(p)} : p));
     if (legacy) {
       orientConnections(cells,new Map());
       persist();
@@ -96,6 +96,11 @@ function render() {
   get('copy').setAttribute('aria-pressed',String(copying));
   get('mode').textContent = ({range:'範囲選択',endpoints:'始点・終点で配置',distance:'穴中心間距離',mirror:'左右反転して複製'})[tool] || (copying ? '複製モード' : activeShape ? '追加モード' : '移動モード');
   showBeamOptions();
+  const members = boreSelection();
+  get('bore-label').textContent = activeShape ? '追加する穴の向き' : '選択中の穴の向き';
+  get('bore').hidden = !activeShape && !members.length;
+  const axis = members[0]?.bore ?? 'vertical';
+  get('bore-axis').value = activeShape ? placementBore : members.every(p=>(p.bore ?? 'vertical')===axis) ? axis : '';
   for (const button of buttons) {
     const index = Number(button.dataset.cell), piece = cells.get(index);
     const x = index % boardSize, y = Math.floor(index / boardSize);
@@ -107,6 +112,7 @@ function render() {
     button.setAttribute('aria-label', piece ? label + ' · ' + shapeNames[piece.shape] : label);
     marker.hidden = !piece;
     marker.dataset.shape = piece?.shape ?? '';
+    marker.dataset.bore = piece?.bore ?? 'vertical';
     marker.style.transform = `rotate(${(piece?.turn ?? 0)*90}deg)`;
   }
   for (const id of ['change','rotate','move','copy','mirror','delete']) get(id).disabled = !cells.has(selected);
@@ -135,7 +141,7 @@ function neighbors(layout, {x,y}) {
 
 function orientConnections(layout, previous) {
   for (const [index,piece] of layout) {
-    if (piece.beam || piece.shape === 'square') continue;
+    if (piece.beam || piece.bore==='horizontal' || piece.shape === 'square') continue;
     const sides = neighbors(layout,piece);
     if (previous.get(index)?.shape === piece.shape && sides.join() === neighbors(previous,piece).join()) continue;
     let turn = piece.turn;
@@ -177,6 +183,19 @@ function groupOf(piece) {
   return piece?.beam ? [...cells.values()].filter(item=>item.beam===piece.beam).sort((a,b)=>a.offset-b.offset) : [];
 }
 
+function boreSelection() {
+  if (batch.size) return [...batch].map(key=>cells.get(key));
+  const part=cells.get(selected);
+  return part?.beam ? groupOf(part) : part ? [part] : [];
+}
+get('bore-axis').onchange=event=>{
+  const bore=event.target.value;
+  if (activeShape) { placementBore=bore; render(); return; }
+  const next=new Map(cells);
+  const changed=boreSelection().map(p=>({...p,bore,...(p.beam ? {diameter:boreDiameter({bore})} : {})}));
+  for (const p of changed) next.set(cellKey(p.x,p.y),p);
+  edit(next,selected,batch,changed);
+};
 function dimensionTab(length) {
   for (const [id,active] of [['length',length],['direction',!length]]) {
     document.getElementById(id+'-panel').hidden = !active;
@@ -206,7 +225,7 @@ palette.forEach(button=>button.onclick=()=>{
   render();
 });
 function readBeam(report = true, endpoints = false) {
-  const inputs = ['holes','diameter','thickness'].map(beamInput);
+  const inputs = ['holes','thickness'].map(beamInput);
   const invalid = (endpoints ? inputs.slice(1) : inputs).find(input => !input.validity.valid);
   if (invalid) {
     if (!report) return null;
@@ -216,21 +235,22 @@ function readBeam(report = true, endpoints = false) {
     invalid.reportValidity();
     return null;
   }
-  const [length,diameter,thickness] = inputs.map(input=>input.valueAsNumber);
-  return {length,diameter,thickness,direction:Number(beamInput('direction').value)};
+  const [length,thickness] = inputs.map(input=>input.valueAsNumber);
+  const bore = activeShape ? placementBore : cells.get(selected)?.bore ?? 'vertical';
+  return {length,bore,diameter:boreDiameter({bore}),thickness,direction:Number(beamInput('direction').value)};
 }
 function loadBeam(parts) {
   beamInput('holes').value = parts.length;
-  for (const name of ['diameter','thickness','direction']) beamInput(name).value = parts[0][name];
+  for (const name of ['thickness','direction']) beamInput(name).value = parts[0][name];
   dimensionTab(true);
 }
 function beamParts(x,y,design,beam) {
-  const {length,direction,diameter,thickness} = design;
+  const {length,direction,bore='vertical',thickness} = design;
   const [dx,dy] = steps[direction];
   return Array.from({length},(_,offset) => {
     const first=offset===0, last=offset===length-1;
     return {x:x+dx*offset,y:y+dy*offset,shape:first||last?'two-rounded':'square',
-      turn:first?(direction+3)%4:last?(direction+1)%4:0,beam,offset,direction,diameter,thickness};
+      turn:first?(direction+3)%4:last?(direction+1)%4:0,beam,offset,direction,bore,diameter:boreDiameter({bore}),thickness};
   });
 }
 
@@ -347,7 +367,7 @@ function footprint(x,y,source,gestureStart) {
     const design = readBeam(false);
     if (!design) return [];
     pieces = beamParts(x,y,design,true);
-  } else if (activeShape) pieces = [{x,y,shape:activeShape,turn:0}];
+  } else if (activeShape) pieces = [{x,y,shape:activeShape,bore:placementBore,turn:0}];
   else return [];
   if (!copying && pieces.length===1 && !pieces[0].beam && inBoard(x) && inBoard(y)) {
     const next = new Map(cells);
@@ -434,7 +454,7 @@ function selectCell(index) {
   } else if (!activeShape) {
     if (cells.has(selected)) movePart(selected,index);
   } else {
-    edit(new Map(cells).set(index,{x,y,shape:activeShape,turn:0}),index);
+    edit(new Map(cells).set(index,{x,y,shape:activeShape,bore:placementBore,turn:0}),index);
   }
 }
 
@@ -562,7 +582,7 @@ function confirmSeparateParts(count,components) {
 
 download.onclick = async () => {
   const layout = cells;
-  const filenames = new Set([...layout.values()].map(piece => presets.get(piece.shape)));
+  const filenames = new Set([...layout.values()].map(modelFile));
   if (insideCorners(layout).length) filenames.add(filletFile);
   exporting = download.disabled = true;
   status.textContent = '組み立てた形状を計算中…';
@@ -592,7 +612,7 @@ download.onclick = async () => {
 render();
 
 // Keep grid editing available while the 3D renderer starts.
-import('./assembly-view.js?v=9').then(({createView}) => {
+import('./assembly-view.js?v=10').then(({createView}) => {
   view = createView(document.querySelector('#maker-view'),selectCell,movePart,()=>!tool && !activeShape && !copying,footprint,()=>Boolean(activeShape || copying || tool==='mirror'),()=>prompts[tool] ? tool : '',()=>start);
   refreshView = () => view.update(cells,selected,batch,start);
   refreshView();

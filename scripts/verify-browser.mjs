@@ -57,7 +57,9 @@ try{
       const response=await fetch(origin+'/beta/?verify='+version,{signal:AbortSignal.timeout(10000),cache:'no-store'});
       return response.ok&&(await response.text())===betaPage;
     },'published beta for '+version,180000);
-    for(const file of ['index.html','beta/assembly-view.js','beta/technic.css','beta/technic-assets.js','beta/assembly.js','beta/project.js','beta/assembly-solid.js','beta/assets/MetaFillet.stl','typography.css','guide.html','en.html','guide.css','sitemap.xml','changelog.html','changelog.css','history-dialog.js','history-dialog.css','formats.js','app.js','core.js','settings.js','split.js','split-panel.js','split-preview.js','language.js','export-worker.js','solid.js','style.css','assets/corner.stl','assets/edge.stl','assets/center.stl','assets/v2/corner.stl','assets/v2/edge.stl','assets/v2/center.stl','assets/v3/corner.stl','assets/v3/edge.stl','assets/v3/center.stl','vendor/manifold.wasm']){
+    const {modelFile,presets}=await import('../dist/beta/technic-assets.js');
+    const technicModels=[...presets].flatMap(shape=>['vertical','horizontal'].map(bore=>'beta/assets/'+modelFile({shape,bore})));
+    for(const file of [...technicModels,'index.html','beta/assembly-view.js','beta/technic.css','beta/technic-assets.js','beta/assembly.js','beta/project.js','beta/assembly-solid.js','beta/assets/MetaFillet.stl','typography.css','guide.html','en.html','guide.css','sitemap.xml','changelog.html','changelog.css','history-dialog.js','history-dialog.css','formats.js','app.js','core.js','settings.js','split.js','split-panel.js','split-preview.js','language.js','export-worker.js','solid.js','style.css','assets/corner.stl','assets/edge.stl','assets/center.stl','assets/v2/corner.stl','assets/v2/edge.stl','assets/v2/center.stl','assets/v3/corner.stl','assets/v3/edge.stl','assets/v3/center.stl','vendor/manifold.wasm']){
       const response=await fetch(origin+'/'+file+'?v='+version,{signal:AbortSignal.timeout(15000),cache:'no-store'});
       assert.equal(response.status,200,'published '+file);
       const digest=buffer=>createHash('sha256').update(buffer).digest('hex');
@@ -563,15 +565,14 @@ try{
   await click('[name="maker-shape"][value="beam"]');
   assert.equal(await evaluate("document.querySelector('#length-panel').checkVisibility()"),true);
   await setField('beam-holes','4');
-  assert.equal(await evaluate("document.querySelector('#beam-diameter').checkVisibility()"),false);
+  assert.equal(await evaluate("document.querySelector('#beam-thickness').checkVisibility()"),false);
   await click('#beam-advanced summary');
   // An invalid dimension can be hidden behind both the direction tab and Advanced settings.
-  await setField('beam-diameter','8');
+  await setField('beam-thickness','20');
   await click('#beam-advanced summary');
   await click('#direction-tab');
   await click('[data-cell="64"]');
-  assert.equal(await evaluate("document.querySelector('#length-panel').checkVisibility() && document.querySelector('#beam-advanced').open && document.activeElement.id==='beam-diameter'"),true);
-  await setField('beam-diameter','5');
+  assert.equal(await evaluate("document.querySelector('#length-panel').checkVisibility() && document.querySelector('#beam-advanced').open && document.activeElement.id==='beam-thickness'"),true);
   await setField('beam-thickness','6');
   const cameraState = () => evaluate(`(()=>{
     const scene=window.__tileformScenes.find(s=>s.getObjectByName('technic-assembly'));
@@ -744,6 +745,36 @@ try{
     };
   })()`);
   assert.deepEqual(await exportedMesh(),{dimensions:[47.8,7.8,6],closed:true,euler:2-2*6});
+  const actualBore = (side, exported) => evaluate(`(async()=>{
+    let radius=Infinity;
+    const check=(x,y,z)=>{radius=Math.min(radius,Math.hypot(x-16,${side?'z-3.9':'y+40'}));};
+    if (${exported}) {
+      const data=new DataView(await window.__lastExport.arrayBuffer());
+      for(let t=0;t<data.getUint32(80,true);t++) for(let v=0;v<3;v++) {
+        const pos=96+t*50+v*12;
+        check(data.getFloat32(pos,true),data.getFloat32(pos+4,true),data.getFloat32(pos+8,true));
+      }
+    } else {
+      const model=window.__tileformScenes.find(s=>s.getObjectByName('technic-assembly')).getObjectByName('technic-assembly');
+      for(const mesh of model.children) {
+        const points=mesh.geometry.attributes.position;
+        for(let i=0;i<points.count;i++) check(points.getX(i),points.getY(i),points.getZ(i));
+      }
+    }
+    return Number((radius*2).toFixed(2));
+  })()`);
+  assert.equal(await actualBore(false,true),5);
+  assert.equal(await actualBore(false,false),5);
+  await click('[data-cell="106"]');
+  await setField('maker-bore-axis','horizontal','change');
+  await poll(async()=>await actualBore(true,false)===4.9,'horizontal 4.9 mm bore in live preview');
+  await evaluate('window.__lastExport=null');
+  await click('#maker-export');
+  await poll(()=>evaluate('Boolean(window.__lastExport)'),'side-facing beam export');
+  assert.equal(await actualBore(true,true),4.9);
+  assert.deepEqual(await exportedMesh(),{dimensions:[47.8,6,7.8],closed:true,euler:2-2*6});
+  await click('#maker-undo');
+  await poll(async()=>await actualBore(false,false)===5,'undo restores 5 mm upright bores');
   await click('#maker-l');
   assert.equal(await evaluate("document.querySelector('#maker-redo').disabled"),true);
   await click('[name="maker-shape"][value="square"]');
@@ -839,6 +870,7 @@ try{
   const chooseCell=(x,y)=>click('[data-cell="'+(21*y+x)+'"]');
   const savedParts=()=>evaluate("JSON.parse(localStorage.getItem('tileform.beta.assembly.v1')).pieces");
   await click('[name="maker-shape"][value="beam"]');
+  await setField('maker-bore-axis','horizontal','change');
   await click('#maker-endpoints');
   await click('#maker-top');
   const beamStart=await screenPoint(5*8,-5*8), beamEnd=await screenPoint(8*8,-6*8);
@@ -873,6 +905,7 @@ try{
   await chooseCell(5,13);
   const complete=await savedParts();
   assert.equal(complete.length,15);
+  assert.ok(complete.every(p=>p.bore==='horizontal' && (!p.beam || p.diameter===4.9)));
   assert.equal(new Set(complete.filter(p=>p.beam).map(p=>p.beam)).size,3);
   assert.equal(complete.find(p=>p.x===6 && p.y===13).turn,0);
   await click('#maker-save-project');

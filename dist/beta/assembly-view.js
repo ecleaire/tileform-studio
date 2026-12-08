@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import {OrbitControls} from '../vendor/OrbitControls.js';
 import {parseSTL, PITCH} from '../core.js?v=1.9.14';
-import {workspaceSize, boardSize, cellKey, insideCorners, pieceMesh, filletMesh, filletFile} from './assembly-solid.js?v=5';
-import {loadTechnicSTL, presets} from './technic-assets.js';
+import {workspaceSize, boardSize, cellKey, insideCorners, pieceMesh, filletMesh, filletFile} from './assembly-solid.js?v=6';
+import {loadTechnicSTL, modelFile} from './technic-assets.js?v=2';
 
 export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,pointTool,firstPoint) {
   const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
@@ -335,7 +335,7 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
   function showGhost(plan) {
     if (!plan.length || inspection.visible) return clearGhost();
     ghostPlan = plan;
-    const missing = [...new Set(plan.map(p=>presets.get(p.shape)))].filter(file=>!sources.has(file));
+    const missing = [...new Set(plan.map(modelFile))].filter(file=>!sources.has(file));
     if (missing.length) {
       ghost.visible = false;
       draw();
@@ -349,7 +349,7 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
       return;
     }
     ghost.visible = true;
-    const key = plan.map(p=>[p.shape,p.turn,p.diameter,p.thickness].join('/')).join('|');
+    const key = plan.map(p=>[p.shape,p.turn,p.bore,p.beam ? p.direction : null,p.thickness].join('/')).join('|');
     if (key!==ghostKey) {
       clearGhost();
       ghostKey = key;
@@ -476,7 +476,7 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
     if (requested === cells) return highlight();
     requested = cells;
     const corners = insideCorners(cells);
-    const files = new Set([...cells.values()].map(piece=>presets.get(piece.shape)));
+    const files = new Set([...cells.values()].map(modelFile));
     if (corners.length) files.add(filletFile);
     try {
       await Promise.all([...files].map(async file=>{

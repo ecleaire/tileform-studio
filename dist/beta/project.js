@@ -1,5 +1,5 @@
-import {boardSize,cellKey} from './assembly-solid.js?v=5';
-import {presets} from './technic-assets.js';
+import {boardSize,cellKey} from './assembly-solid.js?v=6';
+import {presets,boreDiameter} from './technic-assets.js?v=2';
 
 export const directions = [[1,0],[0,1],[-1,0],[0,-1]];
 export function serializeProject(cells) {
@@ -17,11 +17,15 @@ export function parseProject(text) {
     const key = cellKey(p.x,p.y);
     if (cells.has(key)) invalid();
     const piece = {x:p.x,y:p.y,shape:p.shape,turn:p.turn};
+    if (p.bore!==undefined) {
+      if (!['vertical','horizontal'].includes(p.bore)) invalid();
+      piece.bore=p.bore;
+    }
     if (p.beam!==undefined) {
       if (typeof p.beam!=='string' || !p.beam.length || p.beam.length>128 || !quarter(p.direction) ||
           !Number.isInteger(p.offset) || !Number.isFinite(p.thickness) || p.thickness<2 || p.thickness>12 ||
           !Number.isFinite(p.diameter) || p.diameter<4 || p.diameter>5.6) invalid();
-      Object.assign(piece,{beam:p.beam,direction:p.direction,offset:p.offset,diameter:p.diameter,thickness:p.thickness});
+      Object.assign(piece,{beam:p.beam,direction:p.direction,offset:p.offset,diameter:boreDiameter(p),thickness:p.thickness});
       if (!beams.has(p.beam)) beams.set(p.beam,[]);
       beams.get(p.beam).push(piece);
     }

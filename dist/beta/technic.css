@@ -386,3 +386,5 @@ button:disabled { opacity: .5; cursor: default; }
 #maker-dimensions { padding: 4px 16px 12px; font-size: 13px; }
 #maker-dimensions output { font-weight: 650; font-variant-numeric: tabular-nums; }
 .camera-tools button[aria-pressed="true"] { background: var(--accent); }
+
+.maker-cell .maker-piece[data-bore="horizontal"] { background: var(--piece); border-radius: 2px; }

@@ -24,6 +24,8 @@ const english = {
   "編集用ファイルを読み込めませんでした。": "Could not open this project file.", "編集中のため、もう一度読み込んでください。": "The assembly changed. Please open the file again.",
   "始点と終点を指定すると、縦・横の近い方向にビームが揃います。穴中心間距離は2つの穴を順に選んで測ります。": "Pick the two ends to snap a beam horizontally or vertically. For hole spacing, pick two holes in sequence.",
   "範囲選択は対角の2点を指定します。3Dビューではドラッグでも囲めます。ビームの一部を囲むとビーム全体を選択します。": "Pick opposite corners to select a region, or drag in the 3D view. Touching any part of a beam selects the entire beam.",
+  "追加する穴の向き": "Hole orientation for new parts", "選択中の穴の向き": "Selected hole orientation", "穴の向き": "Hole orientation", "複数の向き": "Mixed orientations", "上向き（5.0 mm）": "Up (5.0 mm)", "横向き（4.9 mm）": "Side (4.9 mm)",
+  "長さは穴数で指定します。厚さは「詳細設定」で変更できます。穴径は向きに合わせて自動で切り替わります。": "Set length by hole count and thickness in Advanced settings. Hole diameter follows the orientation automatically.",
   "追加と移動": "Add and move parts",
   "移動モードではパーツをドラッグして置き直せます。": "In move mode, drag a part to reposition it.",
   "背景をドラッグして回転し、スクロールで拡大・縮小します。": "Drag the background to orbit and scroll to zoom.",

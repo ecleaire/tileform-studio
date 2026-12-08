@@ -1,7 +1,10 @@
 export const partWidth = 7.8;
-export const presets = new Map(['two-rounded', 'one-rounded', 'square'].map(shape => [
-  shape, `technic-1l-${shape}-v1.0.0.stl`
-]));
+export const presets = new Set(['two-rounded','one-rounded','square']);
+export const boreDiameter = piece => piece.bore==='horizontal' ? 4.9 : 5;
+export function modelFile(piece) {
+  const axis = piece.bore==='horizontal' ? 'horizontal' : 'vertical';
+  return `technic-1l-${piece.shape}-${axis}-d${boreDiameter(piece).toFixed(2)}mm-v1.5.0.stl`;
+}
 const buffers = new Map();
 
 export function loadTechnicSTL(filename) {
