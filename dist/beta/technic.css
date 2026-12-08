@@ -391,8 +391,8 @@ button:disabled { opacity: .5; cursor: default; }
 
 #maker-bore label, #maker-selected-bore label { display: flex; align-items: center; gap: 4px; }
 #maker-bore select, #maker-selected-bore select { flex: 1; width: auto; min-width: 0; margin: 2px 0; }
-@media (min-width: 701px) {
-  .technic-site { display: flex; flex-direction: column; height: 100dvh; min-height: 430px; }
+@media (min-width: 701px), (min-width: 560px) and (max-height: 540px) and (orientation: landscape) {
+  .technic-site { display: flex; flex-direction: column; height: 100dvh; min-height: 300px; }
   .technic-workspace, #technic-assembly { display: flex; flex: 1; flex-direction: column; min-height: 0; }
   #technic-assembly .assembly-editor { flex: 1; min-height: 0; align-items: stretch; grid-template-rows: minmax(0,1fr); }
   .assembly-view { display: flex; flex-direction: column; min-height: 0; }
@@ -443,4 +443,44 @@ button:disabled { opacity: .5; cursor: default; }
   .workspace-actions #maker-export { padding-inline: 6px; font-size: 14px; }
   .workplane-bar button { padding-inline: 5px; }
   .editor-tools { width: max-content; }
+}
+
+
+/* A scrolling tool panel keeps the model in view while editing on tall touchscreens. */
+@media (max-width: 700px) and (min-height: 520px) and (orientation: portrait),
+       (min-width: 701px) and (max-width: 900px) and (orientation: portrait) {
+  .technic-site { height: 100vh; height: 100dvh; display: flex; flex-direction: column; }
+  .technic-workspace, #technic-assembly { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+  #technic-assembly .assembly-editor {
+    flex: 1; min-height: 0; grid-template-columns: minmax(0,1fr);
+    grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); align-items: stretch;
+  }
+  .assembly-view { display: flex; flex-direction: column; min-height: 0; }
+  .view-stage { flex: 1; min-height: 0; }
+  #maker-view { position: absolute; inset: 0; height: auto; }
+  .maker-inspector { min-height: 0; overflow-y: auto; border-left: 0; border-top: 1px solid var(--line); }
+  .shape-palette { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .plan-view { max-width: none; }
+}
+
+@media (min-width: 560px) and (max-height: 540px) and (orientation: landscape) {
+  #technic-assembly .assembly-editor { grid-template-columns: minmax(0,1fr) clamp(195px,29vw,280px); }
+  .technic-header h1 { font-size: 21px; }
+  .technic-header nav { gap: 6px; }
+  .beam-mark { width: 36px; }
+  .camera-tools { flex-wrap: nowrap; overflow-x: auto; }
+  .camera-tools button { flex: none; font-size: 14px; white-space: nowrap; }
+  .maker-inspector { border-left: 1px solid var(--line); }
+  .shape-palette, .part-tools .maker-actions { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .view-navigation { display: flex; align-items: flex-start; gap: 4px; }
+  .view-buttons { grid-template-columns: repeat(3,auto); }
+}
+
+@media (max-height: 700px) and (orientation: portrait) {
+  .view-navigation { gap: 3px; }
+  .view-buttons { grid-template-columns: repeat(3,auto); }
+}
+@media (pointer: coarse) {
+  .maker-inspector > details > summary, .maker-actions button { min-height: 44px; }
+  .view-buttons button { width: 44px; height: 44px; }
 }

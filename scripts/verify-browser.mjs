@@ -548,10 +548,28 @@ try{
   assert.equal(await evaluate("document.querySelector('#normal-link').textContent"),'通常版に戻る');
   assert.equal(await evaluate("document.querySelector('#split-panel,#canvas-wrap,#rows,#export')===null"),true);
   assert.equal(await evaluate("!document.querySelector('.plan-view').open && !document.querySelector('.layout-options').open"),true);
-  for(const width of [320,1280]){
-    await send('Emulation.setDeviceMetricsOverride',{width,height:844,deviceScaleFactor:1,mobile:width<700});
-    assert.equal(await evaluate("document.querySelector('#technic-assembly').getBoundingClientRect().left===0 && document.querySelector('#technic-assembly').getBoundingClientRect().right===document.documentElement.clientWidth && getComputedStyle(document.querySelector('.assembly-view figcaption')).borderTopWidth==='0px'"),true);
-    assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth && ['#maker-view','#maker-export','#maker-undo'].every(s=>document.querySelector(s).checkVisibility())"),true);
+  const screens=[[568,320],[360,640],[1024,1366],[320,568],[390,844],[667,375],[844,390],[768,1024],[820,1180],[1024,768],[1366,1024],[1920,1080],[1280,844]];
+  for (const [width,height] of screens) {
+    const touch=width<=1024 || height===1024;
+    await send('Emulation.setTouchEmulationEnabled',{enabled:touch});
+    await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:touch});
+    const layout=await evaluate(`(async()=>{
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+      const rect=selector=>document.querySelector(selector).getBoundingClientRect();
+      const view=rect('#maker-view'), panel=rect('.maker-inspector'), nav=rect('.view-navigation');
+      const inspector=document.querySelector('.maker-inspector');
+      inspector.scrollTop=inspector.scrollHeight;
+      const stable=rect('#maker-view').top===view.top;
+      inspector.scrollTop=0;
+      const editor=rect('#technic-assembly');
+      return {stacked:panel.top>=view.bottom-1, stable, width:document.documentElement.scrollWidth,
+        edgeToEdge:editor.left===0 && editor.right===document.documentElement.clientWidth &&
+          getComputedStyle(document.querySelector('.assembly-view figcaption')).borderTopWidth==='0px',
+        usable:view.width>=220 && view.height>=115 && panel.height>=85 && panel.bottom<=innerHeight+1,
+        navFits:nav.bottom<=view.bottom+1 && nav.right<=view.right+1,
+        toolbar:rect('#maker-export').right<=innerWidth+1 && rect('#maker-undo').left>=0};
+    })()`);
+    assert.deepEqual(layout,{stacked:width<height && width<=900,stable:true,width,edgeToEdge:true,usable:true,navFits:true,toolbar:true},'editor layout '+width+'×'+height);
   }
   assert.equal(await evaluate("document.querySelector('.part-tools').checkVisibility()"),false);
   await click('[name="maker-shape"][value="square"]');
