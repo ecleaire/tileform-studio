@@ -907,7 +907,20 @@ try{
   assert.equal(complete.length,15);
   assert.ok(complete.every(p=>p.bore==='horizontal' && (!p.beam || p.diameter===4.9)));
   assert.equal(new Set(complete.filter(p=>p.beam).map(p=>p.beam)).size,3);
-  assert.equal(complete.find(p=>p.x===6 && p.y===13).turn,0);
+  await poll(()=>evaluate("window.__tileformScenes.find(s=>s.getObjectByName('technic-assembly')).getObjectByName('technic-assembly').children.filter(m=>m.userData.cell!==undefined).length===15"),'mirrored group geometry');
+  // Compare the actual surfaces. A quarter-turn can leave the grid footprint unchanged while rotating the bore.
+  const sameReflectedProfile=await evaluate(`(()=>{
+    const group=window.__tileformScenes.find(s=>s.getObjectByName('technic-assembly')).getObjectByName('technic-assembly');
+    function vertices(x,y,sign) {
+      const points=group.children.find(m=>m.userData.cell===y*21+x).geometry.attributes.position;
+      const keys=new Set();
+      for(let i=0;i<points.count;i++) keys.add([sign*(points.getX(i)-8*x),points.getY(i)+8*y,points.getZ(i)].map(n=>Math.round(n*1000)).join(','));
+      return keys;
+    }
+    const original=vertices(13,11,-1), mirror=vertices(6,13,1);
+    return original.size===mirror.size && [...original].every(key=>mirror.has(key));
+  })()`);
+  assert.ok(sameReflectedProfile,'horizontal one-rounded part retains its mirrored bore axis and rounded corner');
   await click('#maker-save-project');
   const projectText=await evaluate('window.__projectFile.text()');
   assert.deepEqual(JSON.parse(projectText).pieces,complete);
@@ -925,6 +938,26 @@ try{
   assert.deepEqual(await savedParts(),complete);
   await click('#maker-undo');
   assert.equal((await savedParts()).length,0);
+  await click('[name="maker-shape"][value="one-rounded"]');
+  await setField('maker-bore-axis','horizontal','change');
+  await chooseCell(2,2);
+  await click('#maker-mirror');
+  await chooseCell(6,2);
+  await chooseCell(2,2);
+  await click('#maker-delete');
+  await evaluate('window.__lastExport=null');
+  await click('#maker-export');
+  await poll(()=>evaluate('Boolean(window.__lastExport)'),'mirrored horizontal part STL');
+  const mirroredDiameter=await evaluate(`(async()=>{
+    const data=new DataView(await window.__lastExport.arrayBuffer());
+    let radius=Infinity;
+    for(let face=0;face<data.getUint32(80,true);face++) for(let vertex=0;vertex<3;vertex++) {
+      const pos=96+face*50+vertex*12;
+      radius=Math.min(radius,Math.hypot(data.getFloat32(pos,true)-48,data.getFloat32(pos+8,true)-3.9));
+    }
+    return Number((radius*2).toFixed(2));
+  })()`);
+  assert.equal(mirroredDiameter,4.9,'exported mirror has a 4.9 mm bore along Y');
   await click('#normal-link');
   await poll(()=>evaluate("Boolean(document.querySelector('#beta-link')) && !document.querySelector('#export')?.disabled"),'standard app from beta');
   await poll(async()=>(await counts()).length>0,'standard split list restored after navigation');

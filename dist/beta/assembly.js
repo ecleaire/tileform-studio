@@ -275,7 +275,10 @@ function transformed(x,y,source,operation) {
       if (piece.beam) p.direction=(piece.direction+1)%4;
     } else if (operation==='mirror') {
       p.x=x-dx;
-      p.turn=((piece.shape==='one-rounded'?1:0)-piece.turn+4)%4;
+      // The one-rounded corner lies in XY when upright and in XZ when side-facing.
+      let mirrorTurn=0;
+      if (piece.shape==='one-rounded') mirrorTurn=piece.bore==='horizontal'?2:1;
+      p.turn=(mirrorTurn-piece.turn+4)%4;
       if (piece.beam) p.direction=(6-piece.direction)%4;
     }
     return p;
