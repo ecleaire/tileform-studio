@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>テクニックパーツ設計 | Tileform Studio Beta</title>
   <meta name="description" content="テクニック用ビームを設計し、1Lパーツを組み立ててSTLで書き出せます。">
-  <link rel="stylesheet" href="./beta/technic.css?v=16">
+  <link rel="stylesheet" href="./beta/technic.css?v=17">
   <script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script>
 </head>
 <body class="technic-site">
@@ -19,22 +19,27 @@
 <main class="technic-workspace">
 <section id="technic-assembly">
   <div class="workspace-heading">
-    <h2>テクニックパーツを組み立てる</h2>
+    <h2 class="visually-hidden">テクニックパーツを組み立てる</h2>
+    <div class="workplane-bar">
+      <div class="editor-tools">
+        <button type="button" id="maker-pointer" aria-pressed="true" title="選択・移動 (Esc)" aria-keyshortcuts="Escape">選択・移動</button>
+        <button type="button" id="maker-range" aria-pressed="false">範囲選択</button>
+      </div>
+      <label class="level-control">Z <select id="maker-level" aria-label="作業面の高さ"></select></label>
+      <div class="editor-tools">
+        <button type="button" id="maker-clipboard-copy" title="Ctrl+C / ⌘C">コピー</button>
+        <button type="button" id="maker-paste" title="Ctrl+V / ⌘V">貼り付け</button>
+      </div>
+    </div>
     <div class="workspace-actions">
       <button type="button" id="maker-undo" class="history-button" aria-label="元に戻す" title="元に戻す" aria-keyshortcuts="Control+Z Meta+Z">↩</button>
       <button type="button" id="maker-redo" class="history-button" aria-label="やり直す" title="やり直す" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y">↪</button>
       <button type="button" id="maker-export" disabled>STLを書き出す</button>
     </div>
   </div>
-  <div class="workplane-bar">
-    <label>Z <select id="maker-level" aria-label="作業面の高さ"></select></label>
-    <button type="button" id="maker-range" aria-pressed="false">範囲選択</button>
-    <button type="button" id="maker-clipboard-copy" title="Ctrl+C / ⌘C">コピー</button>
-    <button type="button" id="maker-paste" title="Ctrl+V / ⌘V">貼り付け</button>
-  </div>
   <div class="assembly-editor">
     <figure class="assembly-view">
-      <figcaption><span id="maker-mode" role="status">移動モード</span> · 3Dビュー</figcaption>
+      <figcaption><span id="maker-mode" role="status">移動モード</span></figcaption>
       <div class="view-stage">
         <div id="maker-view"></div>
         <div class="rotation-tools" hidden>
@@ -42,6 +47,7 @@
           <button type="button" data-axis="x" aria-label="X軸回転" title="X軸回転">↻ X</button>
           <button type="button" data-axis="y" aria-label="Y軸回転" title="Y軸回転">↻ Y</button>
         </div>
+        <p id="maker-status" role="status"></p>
         <div class="view-navigation">
           <div class="cube-space"><div id="view-cube">
                 <button type="button" id="maker-right" data-face="right" title="右から" aria-label="右から">右</button>
@@ -90,7 +96,7 @@
         <button type="button" id="maker-endpoints" aria-pressed="false">始点・終点で配置</button> <output id="maker-endpoint-count"></output><p id="beam-length"></p><button id="beam-apply" type="button" hidden>選択したビームに適用</button>
       </div>
       <fieldset class="part-tools">
-        <legend>選択中のパーツ</legend>
+        <legend><span>選択中のパーツ</span> <span id="maker-selection-name"></span></legend>
         <div id="maker-selected-bore" hidden><label><span>選択中の穴の向き</span><select id="maker-selected-axis">
           <option value="" hidden disabled>複数の向き</option><option value="vertical">上向き（5.0 mm）</option><option value="x">X方向（4.9 mm）</option><option value="y">Y方向（4.9 mm）</option>
         </select></label></div>
@@ -115,7 +121,6 @@
         </div>
         <button type="button" id="maker-clear">全消去</button>
       </details>
-    <p id="maker-status" role="status"></p>
     </div>
   </div>
 </section>
@@ -151,13 +156,13 @@
 </dialog>
 <script type="module">
 import {browserSettings} from './settings.js?v=1.9.14-beta.1';
-import {setupLanguage} from './language.js?v=1.9.14-beta.16';
+import {setupLanguage} from './language.js?v=1.9.14-beta.17';
 setupLanguage(() => {}, browserSettings(true));
 const help = document.querySelector('#beta-help');
 const helpButton = document.querySelector('#help-open');
 helpButton.onclick = () => help.showModal();
 help.onclose = () => helpButton.focus();
 </script>
-<script type="module" src="./beta/assembly.js?v=15"></script>
+<script type="module" src="./beta/assembly.js?v=16"></script>
 </body>
 </html>

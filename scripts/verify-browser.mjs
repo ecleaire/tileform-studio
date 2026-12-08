@@ -553,6 +553,15 @@ try{
     assert.equal(await evaluate("document.querySelector('#technic-assembly').getBoundingClientRect().left===0 && document.querySelector('#technic-assembly').getBoundingClientRect().right===document.documentElement.clientWidth && getComputedStyle(document.querySelector('.assembly-view figcaption')).borderTopWidth==='0px'"),true);
     assert.equal(await evaluate("document.documentElement.scrollWidth <= innerWidth && ['#maker-view','#maker-export','#maker-undo'].every(s=>document.querySelector(s).checkVisibility())"),true);
   }
+  assert.equal(await evaluate("document.querySelector('.part-tools').checkVisibility()"),false);
+  await click('[name="maker-shape"][value="square"]');
+  assert.equal(await evaluate("document.querySelector('#maker-pointer').getAttribute('aria-pressed')"),'false');
+  await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape'});
+  await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape'});
+  assert.equal(await evaluate("document.querySelector('#maker-pointer').getAttribute('aria-pressed')"),'true');
+  await click('#maker-range');
+  await click('#maker-pointer');
+  assert.equal(await evaluate("document.querySelector('#maker-range').getAttribute('aria-pressed')"),'false');
   await click('.plan-view summary');
   await click('.layout-options summary');
   assert.equal(await evaluate("['#maker-grid','#maker-clear'].every(s=>document.querySelector(s).checkVisibility())"),true);

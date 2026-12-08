@@ -112,6 +112,7 @@ function render() {
   levelInput.value=level;
   get('clipboard-copy').disabled=!cells.has(selected);
   get('paste').disabled=!clipboard;
+  get('pointer').setAttribute('aria-pressed',String(!tool && !activeShape && !copying && !moving));
   refreshView();
   for (const button of palette) button.setAttribute('aria-pressed',String(activeShape===button.value));
   for (const name of ['mirror','endpoints','range','distance']) get(name).setAttribute('aria-pressed',String(tool===name));
@@ -119,6 +120,10 @@ function render() {
   get('mode').textContent = ({range:'範囲選択',endpoints:'始点・終点で配置',distance:'穴中心間距離',mirror:'左右反転して複製',paste:'貼り付け'})[tool] || (copying ? '複製モード' : activeShape ? '追加モード' : '移動モード');
   showBeamOptions();
   const members = boreSelection();
+  document.querySelector('.part-tools').hidden=!members.length;
+  const objects=new Set(members.map(part=>part.beam ?? part));
+  get('selection-name').textContent=objects.size>1 ? objects.size+'個を選択' :
+    members[0]?.beam ? '直線ビーム' : shapeNames[members[0]?.shape] ?? '';
   get('bore').hidden = !activeShape;
   get('bore-axis').value = placementBore;
   get('selected-bore').hidden = !members.length;
@@ -275,6 +280,18 @@ palette.forEach(button=>button.onclick=()=>{
   dimensionTab(true);
   status.textContent = '';
   render();
+});
+function usePointer() {
+  resetTool();
+  activeShape=null;
+  copying=moving=false;
+  status.textContent='';
+  render();
+}
+get('pointer').onclick=usePointer;
+document.addEventListener('keydown',event=>{
+  if (event.key==='Escape' && !event.defaultPrevented && !event.isComposing &&
+      !document.querySelector('dialog[open]') && !event.target.closest('input,select,textarea,[contenteditable]')) usePointer();
 });
 function readBeam(report = true, endpoints = false) {
   const inputs = ['holes','thickness'].map(beamInput);

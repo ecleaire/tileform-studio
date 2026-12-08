@@ -26,6 +26,7 @@ const english = {
   "範囲選択は対角の2点を指定します。3Dビューではドラッグでも囲めます。ビームの一部を囲むとビーム全体を選択します。": "Pick opposite corners to select a region, or drag in the 3D view. Touching any part of a beam selects the entire beam.",
   "追加する穴の向き": "Hole orientation for new parts", "選択中の穴の向き": "Selected hole orientation", "穴の向き": "Hole orientation", "X方向（4.9 mm）": "X axis (4.9 mm)", "Y方向（4.9 mm）": "Y axis (4.9 mm)", "複数の向き": "Mixed orientations", "上向き（5.0 mm）": "Up (5.0 mm)", "横向き（4.9 mm）": "Side (4.9 mm)",
   "長さは穴数で指定します。厚さは「詳細設定」で変更できます。穴径は向きに合わせて自動で切り替わります。": "Set length by hole count and thickness in Advanced settings. Hole diameter follows the orientation automatically.",
+  "選択・移動": "Select / move", "選択・移動 (Esc)": "Select / move (Esc)",
   "作業面の高さ": "Workplane height", "コピー": "Copy", "貼り付け": "Paste", "コピーしました。": "Copied.", "貼り付け先を選んでください。": "Choose a paste location.",
   "X軸回転": "Rotate about X", "Y軸回転": "Rotate about Y", "接続を確認中…": "Checking support…",
   "下のパーツに接続できる位置を選んでください。": "Choose a position supported by the parts below.", "接続を確認できませんでした。": "Could not verify support.",
@@ -337,6 +338,7 @@ export function tr(text) {
   if (Object.hasOwn(english,text)) return english[text];
   return text
     .replace(/^列 (\d+) · 行 (\d+)(?: · (.+))?$/, (_, col, row, part) => `Column ${col} · Row ${row}${part ? ' · ' + english[part] : ''}`)
+    .replace(/^(\d+)個を選択$/, '$1 selected')
     .replace(/^(\d+) ピース$/, '$1 pieces')
     .replace(/^(横|縦) (\d+)マス/, (_, axis, studs) => english[axis] + ' ' + studs + ' studs')
     .replace('横 × 縦 · 厚さ ', 'Width × height · Thickness ')
