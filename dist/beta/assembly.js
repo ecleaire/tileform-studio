@@ -218,6 +218,15 @@ function orientConnections(layout, previous) {
   }
 }
 
+function recordHistory(snapshot) {
+  redoHistory.length=0;
+  history.push(snapshot);
+  if(history.length>50) history.shift();
+}
+function recordEdit(label) {
+  if(!liveRole) recordHistory({cells,selected,batch,level,assembly,notes,label});
+}
+
 function edit(next, nextSelection = selected, nextBatch = new Set(), preserve = [], replacement=null, action=null, explicitLevel=null, nextNotes=notes) {
   if (checkingSupport) return false;
   if(liveSession.busy) {
@@ -241,10 +250,8 @@ function edit(next, nextSelection = selected, nextBatch = new Set(), preserve = 
   }
   const revision=++editRevision;
   function commit() {
-    redoHistory.length=0;
     const label=action ?? (updated.size>assembly.size ? 'パーツ追加' : updated.size<assembly.size ? 'パーツ削除' : 'パーツ編集');
-    history.push({cells,selected,batch,level,assembly,notes,label});
-    if (history.length>50) history.shift();
+    recordEdit(label);
     keepHiddenParts(assembly,updated);
     batch=nextBatch; resetTool(); assembly=updated; level=targetLevel;
     cells=next;
@@ -1061,9 +1068,7 @@ function placeNote(index) {
 }
 function saveNotes(next,label) {
   if(checkingSupport || liveSession?.busy) return;
-  redoHistory.length=0;
-  history.push({cells,selected,batch,level,assembly,notes,label});
-  if(history.length>50) history.shift();
+  recordEdit(label);
   notes=next;
   liveSession?.publish({cells:assembly,notes});
   usePointer();
@@ -1192,9 +1197,7 @@ const liveSession=liveDesign({
     if(state.role && !liveRole) checkpoint={cells,selected,batch,level,assembly,notes,label:'同時編集'};
     if(!state.role && liveRole) {
       if(checkpoint && (checkpoint.assembly!==assembly || checkpoint.notes!==notes)) {
-        history.push(checkpoint);
-        if(history.length>50) history.shift();
-        redoHistory.length=0;
+        recordHistory(checkpoint);
       }
       checkpoint=null;invitation=null;
       liveCode.value='';
@@ -1277,12 +1280,23 @@ function readLiveLocation() {
   window.history.replaceState(window.history.state,'',url);
   if(!link) {status.textContent='同時編集のリンクが無効です。';return;}
   if(link.kind==='invite') {
+    if(liveRole || openingConnection) {
+      if(!liveDialog.open) liveDialog.showModal();
+      liveStatus.textContent='参加するには、現在の同時編集を切断してください。';
+      return;
+    }
     openLiveLink(link);
-    if(liveRole) liveStatus.textContent='参加するには、現在の同時編集を切断してください。';
-    else get('live-join').focus();
+    get('live-join').focus();
     return;
   }
   if(acceptLiveReply(link)) return;
+  if(liveRole || openingConnection) {
+    // The matching host, if open in another tab, can still receive this reply.
+    liveLinks?.postMessage({type:'reply',link});
+    if(!liveDialog.open) liveDialog.showModal();
+    liveStatus.textContent='このタブで作成した招待への応答ではありません。';
+    return;
+  }
   forwardedReply=true;
   liveCode.value=invitationLink(location.href,link.kind,link);
   openLiveLink(link);

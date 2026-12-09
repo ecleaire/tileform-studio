@@ -320,7 +320,7 @@
 </dialog>
 <script type="module">
 import {browserSettings} from './settings.js?v=1.9.14-beta.1';
-import {setupLanguage} from './language.js?v=1.9.14-beta.31';
+import {setupLanguage} from './language.js?v=1.9.14-beta.32';
 document.querySelector('#beta-version').textContent='v'+document.documentElement.dataset.serviceVersion;
 setupLanguage(() => {}, browserSettings(true));
 const help = document.querySelector('#beta-help');
@@ -328,6 +328,6 @@ const helpButton = document.querySelector('#help-open');
 helpButton.onclick = () => help.showModal();
 help.onclose = () => helpButton.focus();
 </script>
-<script type="module" src="./beta/assembly.js?v=29"></script>
+<script type="module" src="./beta/assembly.js?v=30"></script>
 </body>
 </html>

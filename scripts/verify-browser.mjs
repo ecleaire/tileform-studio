@@ -1557,6 +1557,13 @@ try{
       };
     })()`);
   }
+  const storedNotes=()=>evaluate("JSON.parse(localStorage.getItem('tileform.beta.assembly.v1'))?.notes ?? []");
+  const notesBeforeLocalEdit=await storedNotes();
+  await click('#maker-note');
+  await chooseCell(17,14);
+  await setField('maker-note-text','同時編集前のメモ');
+  await click('#note-dialog button[type=submit]');
+  const notesBeforeLive=await storedNotes();
   await click('.more-tools summary');
   await click('#maker-live');
   assert.equal(await evaluate("document.querySelector('#maker-live-output-step').checkVisibility()"),false);
@@ -1567,6 +1574,15 @@ try{
   assert.equal(await evaluate("document.querySelector('#maker-live-connect').disabled"),true);
   assert.equal(await evaluate("document.querySelector('#maker-live-output-step').checkVisibility()"),true);
   const invitationUrl=await evaluate("document.querySelector('#maker-live-code').value");
+  const wrongReply=new URL(invitationUrl);
+  wrongReply.hash=wrongReply.hash.replace(/live-invite=[^.]*/,'live-reply=ef0097a1-2923-4a28-9bc9-be0b43607c18');
+  await evaluate(`location.hash=${JSON.stringify(wrongReply.hash)}`);
+  await poll(()=>evaluate("document.querySelector('#maker-live-status').textContent.includes('このタブで作成した招待')"),'unrelated reply reported');
+  assert.equal(await evaluate("document.querySelector('#maker-live-code').value"),invitationUrl);
+  await click('#live-design form button');
+  await click('.more-tools summary');
+  await click('#maker-live');
+  assert.equal(await evaluate("document.querySelector('#maker-live-code').value"),invitationUrl,'closing unrelated reply preserves pending invitation');
   const replyUrl=await evaluate(`(async()=>{
     const {liveDesign,invitationLink,readInvitationLink}=await import('./beta/live-design.js?v=2');
     const link=readInvitationLink(${JSON.stringify(invitationUrl)},location.href);
@@ -1613,6 +1629,14 @@ try{
   await click('#maker-live');
   await click('#maker-live-stop');
   await click('#live-design form button');
+  const notesAfterLive=await storedNotes();
+  await click('#maker-undo');
+  assert.deepEqual(await storedNotes(),notesBeforeLive,'one undo removes the whole live edit session');
+  await click('#maker-undo');
+  assert.deepEqual(await storedNotes(),notesBeforeLocalEdit,'the next undo removes the prior local edit');
+  await click('#maker-redo');
+  await click('#maker-redo');
+  assert.deepEqual(await storedNotes(),notesAfterLive,'redo restores the whole live edit session');
   await evaluate(`location.hash=${JSON.stringify(new URL(invitationUrl).hash)}`);
   await poll(()=>evaluate(`document.querySelector('#live-design').open &&
     document.querySelector('#maker-live-input').value===${JSON.stringify(invitationUrl)}`),'invite link prefills the join dialog');

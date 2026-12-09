@@ -129,6 +129,7 @@ const english = {
   "同時編集のリンクが無効です。": "The collaboration link is invalid.",
   "参加するには、現在の同時編集を切断してください。": "Disconnect from your current session before joining.",
   "招待を作成したタブで応答を確認してください。届かない場合は下の応答をコピーして貼り付けてください。": "Check for the reply in the host tab. If it did not arrive, copy and paste the reply below.",
+  "このタブで作成した招待への応答ではありません。": "This reply belongs to an invitation created in another tab.",
   "相手に渡す情報をコピーしました。": "Copied the invitation or reply.",
   "同時編集": "Collaborate live", "招待コードを作成": "Create invitation code", "招待に参加": "Join invitation",
   "招待リンクを相手に送り、返ってきた応答リンクを開いて接続します。主催者がページを閉じると終了します。参加すると主催者の設計に切り替わります。": "Send the invitation link, then open the reply link to connect. The session ends when the host closes the page. Joining opens the host’s design.",
