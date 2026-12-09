@@ -4,6 +4,7 @@ import {Vector3} from 'three';
 export function rotationHandles(host, cameraNow, change, preview, clear) {
   const overlay=host.parentElement.querySelector('.rotation-tools');
   const buttons=[...overlay.querySelectorAll('button')], canvas=overlay.querySelector('canvas');
+  const navigation=host.parentElement.querySelector('.view-navigation');
   const pen=canvas.getContext('2d'), center=new Vector3(), projected=new Vector3();
   let gesture, origin;
   function screen(p) {
@@ -16,9 +17,18 @@ export function rotationHandles(host, cameraNow, change, preview, clear) {
     bounds.getCenter(center);
     const [x,y]=screen(center);
     origin=[x,y];
+    const width=host.clientWidth,height=host.clientHeight;
+    let middle=Math.max(52,Math.min(width-52,x));
+    let top=Math.max(20,Math.min(height-20,y-46));
+    const navRight=navigation.offsetLeft+navigation.offsetWidth;
+    const navBottom=navigation.offsetTop+navigation.offsetHeight;
+    if(middle-54<navRight && top-18<navBottom) {
+      if(navRight+108<=width) middle=navRight+54;
+      else if(navBottom+40<=height) top=navBottom+20;
+    }
     buttons.forEach((button,i)=>{
-      button.style.left=Math.max(18,Math.min(host.clientWidth-18,x+(i?34:-34)))+'px';
-      button.style.top=Math.max(18,Math.min(host.clientHeight-18,y-46))+'px';
+      button.style.left=(middle+(i?34:-34))+'px';
+      button.style.top=top+'px';
     });
     canvas.hidden=!gesture;
     if (!gesture) return;

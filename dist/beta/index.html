@@ -46,8 +46,8 @@
         <canvas id="touch-loupe" width="104" height="104" aria-hidden="true" hidden></canvas>
         <div class="rotation-tools" hidden>
           <canvas hidden aria-hidden="true"></canvas>
-          <button type="button" data-axis="x" aria-label="X軸回転" title="X軸回転">↻ X</button>
-          <button type="button" data-axis="y" aria-label="Y軸回転" title="Y軸回転">↻ Y</button>
+          <button type="button" data-axis="x" aria-label="前後に90°回転" title="前後に90°回転">⤵</button>
+          <button type="button" data-axis="y" aria-label="左右に90°回転" title="左右に90°回転">⤷</button>
         </div>
         <button type="button" id="maker-recover" hidden>全消去を取り消す ↩</button>
         <p id="maker-status" role="status"></p>
@@ -108,7 +108,9 @@
         <div class="maker-actions">
           <button type="button" id="maker-focus">選択を拡大</button>
           <button type="button" id="maker-move" aria-pressed="false">移動</button>
-          <button type="button" id="maker-rotate">90°回転</button>
+          <button type="button" id="maker-rotate-forward">⤵ 前後に回転</button>
+          <button type="button" id="maker-rotate-side">⤷ 左右に回転</button>
+          <button type="button" id="maker-rotate">↻ 水平に回転</button>
           <button type="button" id="maker-raise">1段上へ</button>
           <button type="button" id="maker-lower">1段下へ</button>
           <button type="button" id="maker-change">形状変更</button>
@@ -188,7 +190,7 @@
   <p>複製を選び、コピー先を押してください。もう一度「複製」を押すとキャンセルできます。</p>
   <p>始点と終点を指定すると、縦・横の近い方向にビームが揃います。穴中心間距離は2つの穴を順に選んで測ります。</p>
   <p>範囲選択は対角の2点を指定します。3Dビューではドラッグでも囲めます。ビームの一部を囲むとビーム全体を選択します。</p>
-  <p>選択したパーツの ↻ X・↻ Y を押すと90°回転します。ドラッグして角度を選ぶこともできます。ビームの長手方向に直交する軸で90°回すと、端を支点に立ち上がります。</p>
+  <p>選択したパーツの ⤵（前後）・⤷（左右）を押すと90°回転します。ドラッグして角度を選ぶこともできます。ビームの長手方向に直交する軸で90°回すと、端を支点に立ち上がります。</p>
   <p>選択したパーツは「1段上へ」「1段下へ」で同じ位置の隣の段に移せます。範囲選択するとまとめて移動できます。</p>
   <p>Zで作業面を切り替えます。範囲選択後、Ctrl+Cでコピー、Ctrl+Vで貼り付け、Ctrl+Dで複製できます。Macでは⌘を使います。</p>
   <h3>組み立てと調整</h3>
@@ -205,13 +207,13 @@
 </dialog>
 <script type="module">
 import {browserSettings} from './settings.js?v=1.9.14-beta.1';
-import {setupLanguage} from './language.js?v=1.9.14-beta.20';
+import {setupLanguage} from './language.js?v=1.9.14-beta.21';
 setupLanguage(() => {}, browserSettings(true));
 const help = document.querySelector('#beta-help');
 const helpButton = document.querySelector('#help-open');
 helpButton.onclick = () => help.showModal();
 help.onclose = () => helpButton.focus();
 </script>
-<script type="module" src="./beta/assembly.js?v=19"></script>
+<script type="module" src="./beta/assembly.js?v=20"></script>
 </body>
 </html>

@@ -1080,7 +1080,14 @@ try{
   assert.equal(await evaluate("document.querySelector('.rotation-tools canvas').checkVisibility()"),true);
   await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...quarterTurn});
   assert.equal((await savedParts())[0].bore,'horizontal');
-  await click('.rotation-tools [data-axis="y"]');
+  const sideways=await poll(()=>evaluate(`(()=>{
+    const button=document.querySelector('.rotation-tools [data-axis="y"]');
+    if(!button.checkVisibility()) return false;
+    const r=button.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+    return document.elementFromPoint(x,y)===button && {x,y};
+  })()`),'sideways rotation arrow after forward rotation');
+  await send('Input.dispatchMouseEvent',{type:'mousePressed',button:'left',buttons:1,clickCount:1,...sideways});
+  await send('Input.dispatchMouseEvent',{type:'mouseReleased',button:'left',clickCount:1,...sideways});
   assert.deepEqual((await savedParts())[0].pose,[-3,1,-2]);
   await click('#maker-range');
   await chooseCell(4,4);
@@ -1098,6 +1105,11 @@ try{
   assert.deepEqual(stacked.map(p=>[p.x,p.y,p.z??0]),[[4,4,0],[4,4,1]]);
   assert.deepEqual(stacked[1].pose,stacked[0].pose);
   await evaluate('window.__lastExport=null');
+  await evaluate("document.querySelector('#maker-rotate-forward').click();document.querySelector('#maker-rotate-side').click()");
+  await poll(async()=>JSON.stringify((await savedParts()).find(p=>p.z===1)?.pose)===JSON.stringify([2,-3,-1]),'queued forward and sideways turns on an upper layer');
+  await click('#maker-undo');
+  await click('#maker-undo');
+  assert.deepEqual(await savedParts(),stacked,'both queued rotations have independent undo steps');
   await click('#maker-export');
   await poll(()=>evaluate('Boolean(window.__lastExport)'),'supported stack exported without disconnected warning');
   const stackMesh=await exportedMesh();

@@ -28,7 +28,7 @@ let level=0, assembly=new Map(cells), clipboard;
 const levelInput=get('level');
 for(let z=0;z<boardSize;z++) levelInput.add(new Option(z*PITCH+' mm',String(z)));
 levelInput.onchange=()=>{
-  editRevision++; checkingSupport=false;
+  editRevision++; checkingSupport=false; pendingRotations.length=0;
   level=Number(levelInput.value);
   cells=splitLayers(assembly).get(level) ?? new Map();
   selected=null; batch=new Set(); copying=moving=false;
@@ -147,6 +147,7 @@ function render() {
     marker.dataset.bore = piece?.bore ?? 'vertical';
     marker.style.transform = `rotate(${(piece?.turn ?? 0)*90}deg)`;
   }
+  get('rotate-forward').disabled=get('rotate-side').disabled=!members.length;
   for (const id of ['change','rotate','move','copy','mirror','delete']) get(id).disabled = !cells.has(selected);
   get('change').disabled = batch.size>0 || !activeShape || !cells.has(selected) || activeShape==='beam' || Boolean(cells.get(selected)?.beam);
   get('move').setAttribute('aria-pressed',String(moving));
@@ -230,20 +231,32 @@ function edit(next, nextSelection = selected, nextBatch = new Set(), preserve = 
   if (![...updated.values()].some(p=>p.z)) {commit(); return true;}
   const original=assembly, originalLayer=level;
   checkingSupport=true;
+  checkingRotation=action==='回転' || action==='ビームを立てる';
   status.textContent='接続を確認中…';
   loadAssemblyFiles(updated).then(files=>buildAssembly(updated,files,'bounds')).then(invalid=>{
     if (revision!==editRevision || original!==assembly || level!==originalLayer) return;
     checkingSupport=false;
-    if (!invalid.length) commit();
-    else {
+    if (!invalid.length) {
+      commit();
+      while(!checkingSupport && pendingRotations.length) {
+        const [axis,quarters]=pendingRotations.shift();
+        rotateSelection(axis,quarters,true);
+      }
+    } else {
+      pendingRotations.length=0;
       status.textContent='下のパーツに接続できる位置を選んでください。';
       view?.markBounds(invalid);
     }
-  }).catch(()=>{if(revision===editRevision) { checkingSupport=false; status.textContent='接続を確認できませんでした。'; }});
+  }).catch(()=>{if(revision===editRevision) {
+    checkingSupport=false;
+    pendingRotations.length=0;
+    status.textContent='接続を確認できませんでした。';
+  }});
   return false;
 }
 
-let editRevision=0, checkingSupport=false;
+let editRevision=0, checkingSupport=false, checkingRotation=false;
+const pendingRotations=[];
 let activeShape = null;
 const palette = [...document.querySelectorAll('[name="maker-shape"]')];
 const beamInput = name => document.querySelector('#beam-'+name);
@@ -667,6 +680,7 @@ function alignTo(index,z) {
   applyLayout(updated,target,cellKey(pivot.x+dx,pivot.y+dy),batch.size?keys:new Set(),'穴中心を整列');
 }
 function selectCell(index) {
+  pendingRotations.length=0;
   if(tool==='align') return alignTo(index,level);
   focusCell = index;
   const x = index % boardSize, y = Math.floor(index / boardSize);
@@ -732,18 +746,19 @@ grid.addEventListener('keydown', event => {
   }
 });
 get('change').onclick = () => edit(new Map(cells).set(selected,{...cells.get(selected),shape:activeShape}),selected,new Set(),[],null,'形状変更');
-get('rotate').onclick = () => {
+function rotateOnWorkplane() {
   if (batch.size) return batchEdit(selected%boardSize,Math.floor(selected/boardSize),selected,'rotate');
   const piece = cells.get(selected);
   const group = groupOf(piece);
   if (group.length) {
     const direction = (piece.direction+1)%4;
-    placeBeam(group[0].x,group[0].y,{...piece,length:group.length,direction,axis:piece.bore==='horizontal'?(holeAxis(piece)==='x'?'y':'x'):'vertical'},group);
+    placeBeam(group[0].x,group[0].y,{...piece,length:group.length,direction,axis:piece.bore==='horizontal'?(holeAxis(piece)==='x'?'y':'x'):'vertical'},group,'回転');
     if (cells.get(selected)?.direction === direction) beamInput('direction').value = direction;
     return;
   }
   edit(new Map(cells).set(selected,{...(piece.pose?rollPart(piece,'z',-1):piece),turn:(piece.turn+1)%4}),selected,new Set(),[],null,'回転');
-};
+}
+get('rotate').onclick=()=>rotateSelection('z',-1,true);
 get('copy').onclick = () => {
   resetTool();
   activeShape = null;
@@ -787,7 +802,7 @@ document.querySelector('#reset-beta-confirm').onclick=()=>{
 };
 function restoreEdit(from,to) {
   if (!from.length) return;
-  editRevision++; checkingSupport=false;
+  editRevision++; checkingSupport=false; pendingRotations.length=0;
   to.push({cells,selected,batch,level,assembly,label:from.at(-1).label});
   ({cells,selected,batch,level,assembly} = from.pop());
   if (batch.size) activeShape=null;
@@ -1027,6 +1042,14 @@ download.onclick = async () => {
 render();
 
 function rotateSelection(axis,quarters,commit) {
+  if(commit && checkingSupport) {
+    if(checkingRotation && quarters%4 && pendingRotations.length<12) pendingRotations.push([axis,quarters]);
+    return [];
+  }
+  if(axis==='z') {
+    if(commit && boreSelection().length) rotateOnWorkplane();
+    return [];
+  }
   const upright=standBeam(axis,quarters,commit);
   if(upright) return upright;
   const directions=['x','y','vertical'];
@@ -1044,8 +1067,11 @@ function rotateSelection(axis,quarters,commit) {
   return changed;
 }
 
+get('rotate-forward').onclick=()=>rotateSelection('x',1,true);
+get('rotate-side').onclick=()=>rotateSelection('y',1,true);
+
 // Keep grid editing available while the 3D renderer starts.
-import('./assembly-view.js?v=12').then(({createView}) => {
+import('./assembly-view.js?v=13').then(({createView}) => {
   view = createView(document.querySelector('#maker-view'),selectCell,movePart,()=>!tool && !activeShape && !copying,footprint,()=>Boolean(activeShape || copying || tool==='mirror' || tool==='paste'),()=>prompts[tool] ? tool : '',()=>start,rotateSelection,{stackOn,facePlan,alignTo,aligning:()=>tool==='align',resizeBeam,beam:()=>groupOf(cells.get(selected)),adding:()=>Boolean(activeShape && !tool && !copying)});
   refreshView = () => view.update(cells,selected,batch,start,level,assembly);
   refreshView();

@@ -1,4 +1,4 @@
-import {rotationHandles} from './rotation-handles.js?v=1';
+import {rotationHandles} from './rotation-handles.js?v=2';
 import * as THREE from 'three';
 import {OrbitControls} from '../vendor/OrbitControls.js';
 import {parseSTL, PITCH} from '../core.js?v=1.9.14';
@@ -672,10 +672,11 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
     if (first!==null) firstMarker.position.set(first%boardSize*PITCH,-Math.floor(first/boardSize)*PITCH,baseHeight+(cells.get(first)?.thickness ?? 0));
     clearPreview();
     if (inspection.visible) endInspection();
+    const keepHandles=activeCell===selection && selectionFrame.visible;
     activeCell = selection;
     if (requested===cells && renderedAssembly===assembly) return highlight();
     renderedAssembly=assembly;
-    selectionFrame.visible=false;
+    selectionFrame.visible=keepHandles;
     positionHandles();
     requested = cells;
     const layers=splitLayers(assembly);
