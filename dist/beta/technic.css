@@ -396,7 +396,7 @@ button:disabled { opacity: .5; cursor: default; }
   .technic-workspace, #technic-assembly { display: flex; flex: 1; flex-direction: column; min-height: 0; }
   #technic-assembly .assembly-editor { flex: 1; min-height: 0; align-items: stretch; grid-template-rows: minmax(0,1fr); }
   .assembly-view { display: flex; flex-direction: column; min-height: 0; }
-  .view-stage { flex: 1; min-height: 0; }
+  .view-stage { flex: 1; min-height: 0; container: technic-view / size; }
   #maker-view { position: absolute; inset: 0; height: auto; }
   .maker-inspector { overflow-y: auto; }
 }
@@ -456,7 +456,7 @@ button:disabled { opacity: .5; cursor: default; }
     grid-template-rows: minmax(0, 3fr) minmax(0, 2fr); align-items: stretch;
   }
   .assembly-view { display: flex; flex-direction: column; min-height: 0; }
-  .view-stage { flex: 1; min-height: 0; }
+  .view-stage { flex: 1; min-height: 0; container: technic-view / size; }
   #maker-view { position: absolute; inset: 0; height: auto; }
   .maker-inspector { min-height: 0; overflow-y: auto; border-left: 0; border-top: 1px solid var(--line); }
   .shape-palette { grid-template-columns: repeat(4,minmax(0,1fr)); }
@@ -476,9 +476,18 @@ button:disabled { opacity: .5; cursor: default; }
   .view-buttons { grid-template-columns: repeat(3,auto); }
 }
 
-@media (max-height: 700px) and (orientation: portrait) {
+@media (max-width: 700px) and (orientation: portrait) {
   .view-navigation { gap: 3px; }
+  .view-buttons { grid-template-columns: repeat(2,auto); }
+}
+
+/* The toolbar and dimensions panel can shrink the canvas independently of the viewport. */
+@container technic-view (max-height: 230px) {
+  .view-navigation { display: flex; align-items: flex-start; gap: 4px; }
   .view-buttons { grid-template-columns: repeat(3,auto); }
+}
+@container technic-view (230px < height < 314px) {
+  .view-buttons { grid-template-columns: repeat(2,auto); }
 }
 @media (pointer: coarse) {
   .maker-inspector > details > summary, .maker-actions button { min-height: 44px; }

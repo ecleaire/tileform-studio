@@ -548,7 +548,7 @@ try{
   assert.equal(await evaluate("document.querySelector('#normal-link').textContent"),'通常版に戻る');
   assert.equal(await evaluate("document.querySelector('#split-panel,#canvas-wrap,#rows,#export')===null"),true);
   assert.equal(await evaluate("!document.querySelector('.plan-view').open && !document.querySelector('.layout-options').open"),true);
-  const screens=[[568,320],[360,640],[1024,1366],[320,568],[390,844],[667,375],[844,390],[768,1024],[820,1180],[1024,768],[1366,1024],[1920,1080],[1280,844]];
+  const screens=[[568,320],[360,640],[1024,1366],[320,568],[393,740],[390,780],[390,844],[667,375],[844,390],[768,1024],[820,1180],[1024,768],[1366,1024],[1920,1080],[1280,844]];
   for (const [width,height] of screens) {
     const touch=width<=1024 || height===1024;
     await send('Emulation.setTouchEmulationEnabled',{enabled:touch});
@@ -571,6 +571,22 @@ try{
     })()`);
     assert.deepEqual(layout,{stacked:width<height && width<=900,stable:true,width,edgeToEdge:true,usable:true,navFits:true,toolbar:true},'editor layout '+width+'×'+height);
   }
+  await send('Emulation.setTouchEmulationEnabled',{enabled:true});
+  await send('Emulation.setDeviceMetricsOverride',{width:393,height:740,deviceScaleFactor:1,mobile:true});
+  await click('#maker-measure');
+  assert.equal(await evaluate(`(async()=>{
+    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    const stage=document.querySelector('.view-stage').getBoundingClientRect();
+    const toolbar=document.querySelector('.camera-tools').getBoundingClientRect();
+    return [...document.querySelectorAll('.view-buttons button')].every(button=>{
+      const rect=button.getBoundingClientRect();
+      return rect.bottom<=Math.min(stage.bottom,toolbar.top) &&
+        rect.right<=stage.right && document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2)===button;
+    });
+  })()`),true,'mobile camera buttons remain tappable with dimensions open');
+  await click('#maker-measure');
+  await send('Emulation.setTouchEmulationEnabled',{enabled:false});
+  await send('Emulation.setDeviceMetricsOverride',{width:1280,height:844,deviceScaleFactor:1,mobile:false});
   assert.equal(await evaluate("document.querySelector('.part-tools').checkVisibility()"),false);
   await click('[name="maker-shape"][value="square"]');
   assert.equal(await evaluate("document.querySelector('#maker-pointer').getAttribute('aria-pressed')"),'false');
