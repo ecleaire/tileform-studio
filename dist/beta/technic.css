@@ -317,7 +317,6 @@ button:disabled { opacity: .5; cursor: default; }
 .shape-palette { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); padding: 0; border: 0; margin: 0; gap: 2px; }
 .shape-palette legend { margin-bottom: 0; font-weight: 700; }
 .shape-palette button { background: white; color: var(--ink); position: relative; display: grid; justify-items: center; gap: 4px; padding: 7px 2px; border: 2px solid #d8dfeb; border-radius: 7px; font-size: 12px; cursor: pointer; text-align: center; }
-.shape-palette button[aria-pressed="true"] { border-color: #465587; background: #f1f2fa; }
 .shape-palette button:focus-visible { outline: 2px solid #15214a; outline-offset: 2px; }
 .shape-icon { width: 32px; height: 32px; }
 .plan-view summary { padding: 4px 0; font-weight: 650; }
@@ -422,7 +421,6 @@ button:disabled { opacity: .5; cursor: default; }
 .editor-tools button[aria-pressed=true] { color: white; background: #294781; border-color: #294781; }
 .level-control { display: inline-flex; align-items: center; gap: 4px; font-weight: 700; }
 .assembly-view figcaption { position: absolute; top: 6px; right: 6px; z-index: 1; pointer-events: none; padding: 2px 8px; border-radius: 4px; background: #fff; color: #334763; font-size: 13px; }
-.shape-palette button[aria-pressed=true] { border-color: #315796; background: #e5eefc; }
 .part-tools:not([hidden]) { margin: 6px 0; padding: 4px 6px 6px; background: #edf3fc; border-radius: 6px; }
 .part-tools legend { color: #294781; }
 #maker-selection-name { font-size: .85em; font-weight: 500; }
@@ -526,4 +524,28 @@ button:disabled { opacity: .5; cursor: default; }
   .view-stage:has(.rotation-tools:not([hidden]), .beam-grips:not([hidden])) #maker-status {
     bottom: 52px;
   }
+}
+
+#maker-mode.placing { color:#145648; }
+.assembly-view figcaption:has(.placing) { background:#dff3eb; }
+#maker-placement {
+  margin:4px 0;
+  padding:6px 8px;
+  background:#e8f6ef;
+  border-radius:6px;
+  color:#184e42;
+  font-size:13px;
+}
+#maker-placement:not([hidden]) { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px; }
+#maker-placement button { border:1px solid #5a9386; border-radius:5px; background:white; color:#184e42; padding:5px 8px; }
+.shape-palette button[aria-pressed=true] { border-color:#237466; background:#e8f6ef; box-shadow:inset 0 0 0 1px #237466; }
+#technic-assembly .part-tools .maker-actions { grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px; margin:4px 0; }
+#technic-assembly .part-tools #maker-shape-replace { grid-template-columns:1fr; }
+#maker-shape-replace[hidden] { display:none; }
+.rotation-actions button span:first-child { display:block; font-size:21px; line-height:1; }
+.rotation-actions button span:last-child { font-size:.85em; }
+#maker-delete { color:#892d37; }
+.part-tools details summary { cursor:pointer; }
+@media (pointer:coarse) {
+  #maker-finish-placement { min-height:44px; }
 }

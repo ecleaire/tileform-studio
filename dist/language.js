@@ -93,6 +93,12 @@ const english = {
   "よく使う選択範囲は「登録した組み合わせ」に、設計全体は「編集用ファイル」に名前を付けて保存できます。このブラウザで再利用できます。": "Save selections under Saved assemblies or complete designs under Project files. Named items are available in this browser.",
   "選択・移動": "Select / move", "選択・移動 (Esc)": "Select / move (Esc)",
   "作業面の高さ": "Workplane height", "コピー": "Copy", "貼り付け": "Paste", "コピーしました。": "Copied.", "貼り付け先を選んでください。": "Choose a paste location.",
+  "空きマスやパーツの面を押して配置": "Tap an empty cell or a part face to place",
+  "配置を終える": "Done placing",
+  "前後": "Forward", "左右": "Sideways", "水平": "Workplane",
+  "↑ 1段上へ": "↑ Up one layer", "↓ 1段下へ": "↓ Down one layer",
+  "選んだ形に変更": "Use chosen shape",
+  "パーツの詳細": "Part settings",
   "前後に90°回転": "Tilt forward 90°", "左右に90°回転": "Tilt sideways 90°",
   "⤵ 前後に回転": "⤵ Tilt forward", "⤷ 左右に回転": "⤷ Tilt sideways", "↻ 水平に回転": "↻ Turn on workplane",
   "接続を確認中…": "Checking support…",
@@ -404,6 +410,7 @@ export function tr(text) {
   if (!inEnglish) return text;
   if (Object.hasOwn(english,text)) return english[text];
   return text
+    .replace(/^(.+)を配置$/, (_, shape) => 'Place '+(english[shape]||shape))
     .replace(/^次の未接続部分へ (.+)$/, 'Next disconnected component $1')
     .replace(/^(.+)を(取り消す|やり直す)$/, (_, action, verb) => (verb==='取り消す'?'Undo ':'Redo ')+(english[action]||action))
     .replace(/^列 (\d+) · 行 (\d+)(?: · (.+))?$/, (_, col, row, part) => `Column ${col} · Row ${row}${part ? ' · ' + english[part] : ''}`)

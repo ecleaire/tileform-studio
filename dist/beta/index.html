@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>テクニックパーツ設計 | Tileform Studio Beta</title>
   <meta name="description" content="テクニック用ビームを設計し、1Lパーツを組み立ててSTLで書き出せます。">
-  <link rel="stylesheet" href="./beta/technic.css?v=22">
+  <link rel="stylesheet" href="./beta/technic.css?v=23">
   <script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script>
 </head>
 <body class="technic-site">
@@ -85,9 +85,46 @@
         <button type="button" name="maker-shape" value="two-rounded" aria-pressed="false"><span class="shape-icon maker-piece" data-shape="two-rounded" aria-hidden="true"></span><span>1L 両端丸型</span></button>
         <button type="button" name="maker-shape" value="beam" aria-pressed="false"><span class="beam-icon" aria-hidden="true"></span><span>直線ビーム</span></button>
       </fieldset>
+      <div id="maker-placement" hidden>
+        <span>空きマスやパーツの面を押して配置</span>
+        <button type="button" id="maker-finish-placement">配置を終える</button>
+      </div>
       <div id="maker-bore" hidden><label><span>追加する穴の向き</span><select id="maker-bore-axis">
         <option value="vertical">上向き（5.0 mm）</option><option value="x">X方向（4.9 mm）</option><option value="y">Y方向（4.9 mm）</option>
       </select></label></div>
+      <fieldset class="part-tools">
+        <legend><span>選択中のパーツ</span> <span id="maker-selection-name"></span></legend>
+        <div class="rotation-actions maker-actions" role="group" aria-label="90°回転">
+          <button type="button" id="maker-rotate-forward"><span aria-hidden="true">⤵</span> <span>前後</span></button>
+          <button type="button" id="maker-rotate-side"><span aria-hidden="true">⤷</span> <span>左右</span></button>
+          <button type="button" id="maker-rotate"><span aria-hidden="true">↻</span> <span>水平</span></button>
+        </div>
+        <div class="part-actions maker-actions">
+          <button type="button" id="maker-move" aria-pressed="false">移動</button>
+          <button type="button" id="maker-copy" title="Ctrl+D / ⌘D" aria-pressed="false">複製</button>
+          <button type="button" id="maker-delete">削除</button>
+        </div>
+        <div class="part-actions maker-actions">
+          <button type="button" id="maker-raise">↑ 1段上へ</button>
+          <button type="button" id="maker-lower">↓ 1段下へ</button>
+          <button type="button" id="maker-focus">選択を拡大</button>
+        </div>
+        <div class="maker-actions" id="maker-shape-replace" hidden><button type="button" id="maker-change">選んだ形に変更</button></div>
+        <details class="part-options"><summary>パーツの詳細</summary>
+          <div id="maker-selected-bore" hidden><label><span>穴の向き</span><select id="maker-selected-axis">
+            <option value="" hidden disabled>複数の向き</option><option value="vertical">上向き（5.0 mm）</option><option value="x">X方向（4.9 mm）</option><option value="y">Y方向（4.9 mm）</option>
+          </select></label></div>
+          <button type="button" id="maker-mirror" aria-pressed="false">左右反転して複製</button>
+        </details>
+        <details class="precision-tools"><summary>整列・連続複製</summary>
+          <label>合わせる軸 <select id="maker-align-axis"><option>X</option><option>Y</option><option>Z</option></select></label>
+          <button type="button" id="maker-align" aria-pressed="false">基準の穴を選ぶ</button>
+          <label>複製数 <input type="number" min="1" max="20" value="2" id="maker-repeat-count"></label>
+          <label>間隔（マス） <input type="number" min="1" max="20" value="1" id="maker-repeat-gap"></label>
+          <label>複製方向 <select id="maker-repeat-axis"><option>X</option><option>Y</option><option>Z</option></select></label>
+          <button type="button" id="maker-repeat">連続複製</button>
+        </details>
+      </fieldset>
       <div id="beam-options" hidden>
         <div role="tablist" aria-label="直線ビーム"><button type="button" role="tab" id="length-tab" aria-controls="length-panel" aria-selected="true">長さ・寸法</button><button type="button" role="tab" id="direction-tab" aria-controls="direction-panel" aria-selected="false">配置方向</button></div>
         <div id="length-panel" role="tabpanel" aria-labelledby="length-tab">
@@ -100,33 +137,6 @@
         <button type="button" id="maker-stand" hidden>ビームを立てる</button>
         <button type="button" id="maker-endpoints" aria-pressed="false">始点・終点で配置</button> <output id="maker-endpoint-count"></output><p id="beam-length"></p><button id="beam-apply" type="button" hidden>選択したビームに適用</button>
       </div>
-      <fieldset class="part-tools">
-        <legend><span>選択中のパーツ</span> <span id="maker-selection-name"></span></legend>
-        <div id="maker-selected-bore" hidden><label><span>選択中の穴の向き</span><select id="maker-selected-axis">
-          <option value="" hidden disabled>複数の向き</option><option value="vertical">上向き（5.0 mm）</option><option value="x">X方向（4.9 mm）</option><option value="y">Y方向（4.9 mm）</option>
-        </select></label></div>
-        <div class="maker-actions">
-          <button type="button" id="maker-focus">選択を拡大</button>
-          <button type="button" id="maker-move" aria-pressed="false">移動</button>
-          <button type="button" id="maker-rotate-forward">⤵ 前後に回転</button>
-          <button type="button" id="maker-rotate-side">⤷ 左右に回転</button>
-          <button type="button" id="maker-rotate">↻ 水平に回転</button>
-          <button type="button" id="maker-raise">1段上へ</button>
-          <button type="button" id="maker-lower">1段下へ</button>
-          <button type="button" id="maker-change">形状変更</button>
-          <button type="button" id="maker-copy" title="Ctrl+D / ⌘D" aria-pressed="false">複製</button>
-          <button type="button" id="maker-mirror" aria-pressed="false">左右反転して複製</button>
-          <button type="button" id="maker-delete">削除</button>
-        </div>
-        <details class="precision-tools"><summary>整列・連続複製</summary>
-          <label>合わせる軸 <select id="maker-align-axis"><option>X</option><option>Y</option><option>Z</option></select></label>
-          <button type="button" id="maker-align" aria-pressed="false">基準の穴を選ぶ</button>
-          <label>複製数 <input type="number" min="1" max="20" value="2" id="maker-repeat-count"></label>
-          <label>間隔（マス） <input type="number" min="1" max="20" value="1" id="maker-repeat-gap"></label>
-          <label>複製方向 <select id="maker-repeat-axis"><option>X</option><option>Y</option><option>Z</option></select></label>
-          <button type="button" id="maker-repeat">連続複製</button>
-        </details>
-      </fieldset>
       <button type="button" id="maker-multi" aria-pressed="false">複数選択</button>
       <details class="display-options"><summary>表示設定</summary>
         <label><input type="checkbox" id="maker-isolate">他の段を半透明にする</label>
@@ -207,13 +217,13 @@
 </dialog>
 <script type="module">
 import {browserSettings} from './settings.js?v=1.9.14-beta.1';
-import {setupLanguage} from './language.js?v=1.9.14-beta.21';
+import {setupLanguage} from './language.js?v=1.9.14-beta.22';
 setupLanguage(() => {}, browserSettings(true));
 const help = document.querySelector('#beta-help');
 const helpButton = document.querySelector('#help-open');
 helpButton.onclick = () => help.showModal();
 help.onclose = () => helpButton.focus();
 </script>
-<script type="module" src="./beta/assembly.js?v=20"></script>
+<script type="module" src="./beta/assembly.js?v=21"></script>
 </body>
 </html>

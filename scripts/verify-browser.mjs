@@ -620,6 +620,12 @@ try{
   await send('Emulation.setDeviceMetricsOverride',{width:1280,height:844,deviceScaleFactor:1,mobile:false});
   assert.equal(await evaluate("document.querySelector('.part-tools').checkVisibility()"),false);
   await click('[name="maker-shape"][value="square"]');
+  assert.equal(await evaluate("document.querySelector('#maker-mode').textContent"),'1L 角型を配置');
+  assert.equal(await evaluate("document.querySelector('#maker-placement').checkVisibility()"),true);
+  await click('#maker-finish-placement');
+  assert.equal(await evaluate("document.querySelector('#maker-mode').textContent"),'移動モード');
+  assert.equal(await evaluate("document.querySelector('#maker-placement').checkVisibility()"),false);
+  await click('[name="maker-shape"][value="square"]');
   assert.equal(await evaluate("document.querySelector('#maker-pointer').getAttribute('aria-pressed')"),'false');
   await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape'});
   await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape'});

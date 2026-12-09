@@ -7,6 +7,8 @@ import {PITCH} from '../core.js?v=1.9.14';
 const storage = browserSettings(true);
 const key = 'tileform.assembly.v1';
 const get = id => document.querySelector('#maker-' + id);
+const inspector=document.querySelector('.maker-inspector');
+const partTools=inspector.querySelector('.part-tools');
 const grid = get('grid'), status = get('status'), download = get('export');
 const example = [
   {x:9,y:9,shape:'two-rounded',turn:0},
@@ -119,12 +121,15 @@ function render() {
   get('align').setAttribute('aria-pressed',String(tool==='align'));
   get('multi').setAttribute('aria-pressed',String(tool==='multi'));
   get('copy').setAttribute('aria-pressed',String(copying));
-  get('mode').textContent = ({align:'穴中心を整列',multi:'複数選択',range:'範囲選択',endpoints:'始点・終点で配置',distance:'穴中心間距離',mirror:'左右反転して複製',paste:'貼り付け'})[tool] || (copying ? '複製モード' : activeShape ? '追加モード' : '移動モード');
+  get('placement').hidden=!activeShape || Boolean(tool);
+  const shapeName=activeShape==='beam'?'直線ビーム':shapeNames[activeShape];
+  get('mode').classList.toggle('placing',Boolean(activeShape && !tool));
+  get('mode').textContent = ({align:'穴中心を整列',multi:'複数選択',range:'範囲選択',endpoints:'始点・終点で配置',distance:'穴中心間距離',mirror:'左右反転して複製',paste:'貼り付け'})[tool] || (copying ? '複製モード' : activeShape ? shapeName+'を配置' : '移動モード');
   showBeamOptions();
   const members = boreSelection();
   get('raise').disabled=!members.length || level+1>=boardSize || heights[level+1]>=workspaceSize;
   get('lower').disabled=!members.length || level===0;
-  document.querySelector('.part-tools').hidden=!members.length;
+  partTools.hidden=!members.length;
   const objects=new Set(members.map(part=>part.beam ?? part));
   get('selection-name').textContent=objects.size>1 ? objects.size+'個を選択' :
     members[0]?.beam ? '直線ビーム' : shapeNames[members[0]?.shape] ?? '';
@@ -150,6 +155,7 @@ function render() {
   get('rotate-forward').disabled=get('rotate-side').disabled=!members.length;
   for (const id of ['change','rotate','move','copy','mirror','delete']) get(id).disabled = !cells.has(selected);
   get('change').disabled = batch.size>0 || !activeShape || !cells.has(selected) || activeShape==='beam' || Boolean(cells.get(selected)?.beam);
+  get('shape-replace').hidden=get('change').disabled;
   get('move').setAttribute('aria-pressed',String(moving));
   get('undo').disabled = !history.length;
   get('redo').disabled = !redoHistory.length;
@@ -318,7 +324,7 @@ function usePointer() {
   status.textContent='';
   render();
 }
-get('pointer').onclick=usePointer;
+get('pointer').onclick=get('finish-placement').onclick=usePointer;
 document.addEventListener('keydown',event=>{
   if (event.key==='Escape' && !event.defaultPrevented && !event.isComposing &&
       !document.querySelector('dialog[open]') && !event.target.closest('input,select,textarea,[contenteditable]')) usePointer();
@@ -1072,7 +1078,15 @@ get('rotate-side').onclick=()=>rotateSelection('y',1,true);
 
 // Keep grid editing available while the 3D renderer starts.
 import('./assembly-view.js?v=13').then(({createView}) => {
-  view = createView(document.querySelector('#maker-view'),selectCell,movePart,()=>!tool && !activeShape && !copying,footprint,()=>Boolean(activeShape || copying || tool==='mirror' || tool==='paste'),()=>prompts[tool] ? tool : '',()=>start,rotateSelection,{stackOn,facePlan,alignTo,aligning:()=>tool==='align',resizeBeam,beam:()=>groupOf(cells.get(selected)),adding:()=>Boolean(activeShape && !tool && !copying)});
+  const selectFromView=index=>{
+    const selecting=!tool && !copying && !activeShape && cells.has(index);
+    selectCell(index);
+    if(selecting && !inspector.hidden && inspector.scrollHeight>inspector.clientHeight) {
+      const panel=inspector.getBoundingClientRect(), actions=partTools.getBoundingClientRect();
+      if(actions.top<panel.top || actions.top+100>panel.bottom) inspector.scrollTop+=actions.top-panel.top;
+    }
+  };
+  view = createView(document.querySelector('#maker-view'),selectFromView,movePart,()=>!tool && !activeShape && !copying,footprint,()=>Boolean(activeShape || copying || tool==='mirror' || tool==='paste'),()=>prompts[tool] ? tool : '',()=>start,rotateSelection,{stackOn,facePlan,alignTo,aligning:()=>tool==='align',resizeBeam,beam:()=>groupOf(cells.get(selected)),adding:()=>Boolean(activeShape && !tool && !copying)});
   refreshView = () => view.update(cells,selected,batch,start,level,assembly);
   refreshView();
 }).catch(() => {
