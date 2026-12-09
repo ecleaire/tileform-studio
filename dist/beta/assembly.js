@@ -1122,22 +1122,51 @@ get('save-project').onclick=()=>{
 get('open-project').onclick=()=>get('project-file').click();
 const liveDialog=document.querySelector('#live-design');
 const liveInput=get('live-input'), liveCode=get('live-code'), liveStatus=get('live-status');
-let liveRole=null, invitation=null, openingConnection=false, checkpoint=null;
+let liveRole=null, invitation=null, openingConnection=false, checkpoint=null, forwardedReply=false;
 const liveLinks=typeof BroadcastChannel==='function'?new BroadcastChannel('technic-studio-live-links'):null;
 let connectionState={role:null,connected:0,pending:false};
-function showLiveStatus() {
-  const {role,connected,pending}=connectionState;
-  liveStatus.textContent=connected ? (pending?'変更を同期中…':`接続中 · ${connected}台`) :
-    invitation ? '招待リンクを送り、返ってきた応答リンクを開いてください。' :
-    role==='guest' && liveCode.value ? '応答リンクまたはコードを主催者に送ってください。' :
-    role ? '相手との接続を待っています。' : '';
-  get('live-invite').disabled=openingConnection || Boolean(invitation) || role==='guest';
-  get('live-join').disabled=openingConnection || Boolean(role);
-  get('live-connect').disabled=openingConnection || !invitation;
-  get('live-copy').disabled=!liveCode.value;
+function updateLiveControls() {
+  const {role,connected}=connectionState;
+  const awaitingReply=Boolean(invitation);
+  const canJoin=!role && !forwardedReply;
+  const canInvite=role!=='guest' && !awaitingReply && !forwardedReply;
+  const hasInput=Boolean(liveInput.value.trim());
+  const showOutput=Boolean(liveCode.value) && (awaitingReply || !connected && role==='guest' || forwardedReply);
+  const roleBadge=get('live-role');
+  roleBadge.hidden=!role;
+  roleBadge.textContent=role==='host'?'主催者':'参加者';
+  get('live-intro').hidden=Boolean(role || forwardedReply);
+  get('live-invite').hidden=!canInvite;
+  get('live-invite').disabled=openingConnection;
+  get('live-invite').textContent=role==='host'?'参加者を追加':'招待リンクを作成';
+  get('live-input-step').hidden=!canJoin && !awaitingReply;
+  get('live-input-label').textContent=awaitingReply?'受け取った応答リンクまたはコード':'招待リンクまたはコード';
+  get('live-join').hidden=!canJoin;
+  get('live-join').disabled=openingConnection || !hasInput;
+  get('live-connect').hidden=!awaitingReply;
+  get('live-connect').disabled=openingConnection || !awaitingReply || !hasInput;
+  get('live-output-step').hidden=!showOutput;
+  get('live-output-label').textContent=awaitingReply?'相手に渡す招待リンク':'主催者に渡す応答リンクまたはコード';
+  get('live-copy').disabled=!showOutput;
+  get('live-stop').hidden=!role;
   get('live-stop').disabled=openingConnection || !role;
   get('live-indicator').hidden=connected===0;
 }
+function showLiveStatus() {
+  const {role,connected,pending}=connectionState;
+  liveStatus.textContent=invitation ? '招待リンクを送り、返ってきた応答リンクを開いてください。' :
+    connected ? (pending?'変更を同期中…':`接続中 · ${connected}台`) :
+    role==='guest' && liveCode.value ? '応答リンクまたはコードを主催者に送ってください。' :
+    role ? '相手との接続を待っています。' : '';
+  updateLiveControls();
+}
+liveInput.addEventListener('input',updateLiveControls);
+liveCode.addEventListener('focus',()=>liveCode.select());
+liveDialog.addEventListener('close',()=>{
+  if(!forwardedReply) return;
+  forwardedReply=false;
+  liveInput.value='';liveCode.value='';
+});
 function applyLiveDesign(next) {
   editRevision++;
   checkingSupport=false;
@@ -1168,6 +1197,7 @@ const liveSession=liveDesign({
         redoHistory.length=0;
       }
       checkpoint=null;invitation=null;
+      liveCode.value='';
     }
     liveRole=state.role;
     connectionState=state;
@@ -1185,6 +1215,7 @@ async function connectLive(action) {
     await action();
     openingConnection=false;
     showLiveStatus();
+    if(liveDialog.open && !get('live-copy').disabled) get('live-copy').focus();
   } catch(error) {
     openingConnection=false;
     showLiveStatus();
@@ -1235,6 +1266,7 @@ function acceptLiveReply(link) {
   if(link?.kind!=='reply' || invitation?.id!==link.id) return false;
   openLiveLink(link);
   liveStatus.textContent='応答を受け取りました。「応答で接続」を押してください。';
+  get('live-connect').focus();
   return true;
 }
 function readLiveLocation() {
@@ -1247,14 +1279,15 @@ function readLiveLocation() {
   if(link.kind==='invite') {
     openLiveLink(link);
     if(liveRole) liveStatus.textContent='参加するには、現在の同時編集を切断してください。';
+    else get('live-join').focus();
     return;
   }
   if(acceptLiveReply(link)) return;
+  forwardedReply=true;
+  liveCode.value=invitationLink(location.href,link.kind,link);
   openLiveLink(link);
   liveLinks?.postMessage({type:'reply',link});
   liveStatus.textContent='招待を作成したタブで応答を確認してください。届かない場合は下の応答をコピーして貼り付けてください。';
-  liveCode.value=liveInput.value;
-  get('live-copy').disabled=false;
 }
 liveLinks?.addEventListener('message',event=>{
   if(event.data?.type!=='reply') return;

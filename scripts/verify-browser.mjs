@@ -1559,8 +1559,13 @@ try{
   }
   await click('.more-tools summary');
   await click('#maker-live');
+  assert.equal(await evaluate("document.querySelector('#maker-live-output-step').checkVisibility()"),false);
+  assert.equal(await evaluate("document.querySelector('#maker-live-join').disabled"),true);
   await click('#maker-live-invite');
   await poll(()=>evaluate("document.querySelector('#maker-live-code').value.length>100"),'live invitation link');
+  assert.equal(await evaluate("document.querySelector('#maker-live-role').textContent"),'主催者');
+  assert.equal(await evaluate("document.querySelector('#maker-live-connect').disabled"),true);
+  assert.equal(await evaluate("document.querySelector('#maker-live-output-step').checkVisibility()"),true);
   const invitationUrl=await evaluate("document.querySelector('#maker-live-code').value");
   const replyUrl=await evaluate(`(async()=>{
     const {liveDesign,invitationLink,readInvitationLink}=await import('./beta/live-design.js?v=2');
@@ -1585,8 +1590,10 @@ try{
   })()`);
   await poll(()=>evaluate(`document.querySelector('#live-design').open &&
     document.querySelector('#maker-live-input').value===${JSON.stringify(replyUrl)}`),'reply forwarded to the waiting host tab');
+  assert.equal(await evaluate("document.querySelector('#maker-live-connect').disabled"),false);
   await click('#maker-live-connect');
   await poll(()=>evaluate("window.__guestPeerState?.connected===1 && window.__guestBoard.cells.size>0"),'guest received host design');
+  assert.equal(await evaluate("document.querySelector('#maker-live-input-step').checkVisibility()"),false);
   await click('#live-design form button');
   await click('#maker-pointer');
   await click('#maker-note');
@@ -1609,6 +1616,15 @@ try{
   await evaluate(`location.hash=${JSON.stringify(new URL(invitationUrl).hash)}`);
   await poll(()=>evaluate(`document.querySelector('#live-design').open &&
     document.querySelector('#maker-live-input').value===${JSON.stringify(invitationUrl)}`),'invite link prefills the join dialog');
+  assert.equal(await evaluate("document.querySelector('#maker-live-join').disabled"),false);
+  await send('Emulation.setDeviceMetricsOverride',{width:320,height:568,deviceScaleFactor:1,mobile:true});
+  assert.equal(await evaluate(`(async()=>{
+    await new Promise(requestAnimationFrame);
+    const dialog=document.querySelector('#live-design');
+    const rect=dialog.getBoundingClientRect();
+    return rect.left>=0 && rect.right<=innerWidth && dialog.scrollWidth<=dialog.clientWidth+1;
+  })()`),true,'live invite dialog fits a narrow phone');
+  await send('Emulation.setDeviceMetricsOverride',{width:1280,height:844,deviceScaleFactor:1,mobile:false});
   assert.equal(await evaluate('location.hash'),'');
   await click('#live-design form button');
   if(!rtcCandidates) await evaluate('globalThis.RTCPeerConnection=window.__realRTC');

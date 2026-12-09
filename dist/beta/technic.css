@@ -854,9 +854,6 @@ button:disabled { opacity: .5; cursor: default; }
 }
 #live-design h2 { margin:0; font-size:18px; }
 #live-design::backdrop { background:#14213670; }
-.live-connection { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
-.live-connection label,.live-connection textarea { grid-column:1/-1; }
-.live-connection textarea { width:100%; resize:vertical; }
 .live-connection button { min-height:40px; }
 #maker-live-status { min-height:1.4em; }
 #maker-live-indicator:not([hidden]) {
@@ -869,3 +866,32 @@ button:disabled { opacity: .5; cursor: default; }
   background:#ddf5eb;
   font:inherit;
 }
+
+#live-design p { margin:8px 0; }
+#maker-live-role:not([hidden]) {
+  display:inline-block;
+  border:1px solid #c2d7e7;
+  border-radius:5px;
+  padding:2px 8px;
+  background:#eaf3fa;
+  color:#244e70;
+  font-weight:650;
+}
+#maker-live-status:empty { display:none; }
+.live-connection { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; margin-block:10px; }
+.live-step:not([hidden]) {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  align-items:start;
+  gap:6px;
+  border:1px solid #d3dde8;
+  border-radius:8px;
+  padding:9px;
+}
+.live-step label { font-weight:650; }
+.live-step input { width:100%; min-width:0; min-height:42px; padding:6px 8px; }
+.live-link-field { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:4px; }
+.live-connection button { justify-self:start; padding:6px 12px; border:1px solid #a9b7c7; border-radius:5px; }
+.live-connection button:not(:disabled) { background:#244c7b; color:white; border-color:#244c7b; }
+.live-guidance { margin-block:8px; }
+.live-guidance summary { cursor:pointer; }
