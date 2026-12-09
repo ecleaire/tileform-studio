@@ -562,15 +562,24 @@ try{
       const stable=rect('#maker-view').top===view.top;
       inspector.scrollTop=0;
       const editor=rect('#technic-assembly');
-      return {stacked:panel.top>=view.bottom-1, stable, width:document.documentElement.scrollWidth,
+      const editBar=[...document.querySelectorAll('.edit-icon-bar button,#maker-export')];
+      const editButtonsFit=editBar.every(button=>{
+        const {left,right,top,bottom,width,height}=button.getBoundingClientRect();
+        return left>=0 && right<=innerWidth && width>=40 && height>=40 && bottom<=view.top+1 &&
+          button.contains(document.elementFromPoint((left+right)/2,(top+bottom)/2));
+      });
+      return {editButtonsFit,stacked:panel.top>=view.bottom-1, stable, width:document.documentElement.scrollWidth,
         edgeToEdge:editor.left===0 && editor.right===document.documentElement.clientWidth &&
           getComputedStyle(document.querySelector('.assembly-view figcaption')).borderTopWidth==='0px',
         usable:view.width>=220 && view.height>=115 && panel.height>=85 && panel.bottom<=innerHeight+1,
         navFits:nav.bottom<=view.bottom+1 && nav.right<=view.right+1,
         toolbar:rect('#maker-export').right<=innerWidth+1 && rect('#maker-undo').left>=0};
     })()`);
-    assert.deepEqual(layout,{stacked:width<height && width<=900,stable:true,width,edgeToEdge:true,usable:true,navFits:true,toolbar:true},'editor layout '+width+'×'+height);
+    assert.deepEqual(layout,{editButtonsFit:true,stacked:width<height && width<=900,stable:true,width,edgeToEdge:true,usable:true,navFits:true,toolbar:true},'editor layout '+width+'×'+height);
   }
+  assert.deepEqual(await evaluate("[...document.querySelectorAll('.edit-icon-bar button')].map(button=>button.getAttribute('aria-label'))"),
+    ['コピー','貼り付け','複製','削除','元に戻す','やり直す']);
+  assert.ok(await evaluate("[...document.querySelectorAll('.edit-icon-bar button')].every(button=>button.disabled)"));
   await send('Emulation.setTouchEmulationEnabled',{enabled:true});
   await click('#maker-measure');
   await click('[name="maker-shape"][value="beam"]');

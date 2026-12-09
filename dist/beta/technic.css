@@ -297,7 +297,6 @@ button:disabled { opacity: .5; cursor: default; }
   background: white;
   color: var(--ink);
 }
-.workspace-actions .history-button { width: 44px; height: 44px; padding: 0; font-size: 22px; line-height: 1; }
 .workspace-actions #maker-export { width: auto; margin: 0; background: var(--ink); color: white; }
 #maker-clear { color: #973b3b; }
 .part-tools { min-width: 0; margin: 2px 0; border: 0; padding: 0; }
@@ -436,7 +435,6 @@ button:disabled { opacity: .5; cursor: default; }
   .workplane-bar { display: contents; }
   .workspace-heading .editor-tools:first-child { grid-column: 1; }
   .workspace-heading .level-control { justify-self: end; }
-  .workspace-heading .history-button { width: 36px; height: 40px; }
   .workspace-actions { gap: 2px; }
   .workspace-actions #maker-export { padding-inline: 6px; font-size: 14px; }
   .workplane-bar button { padding-inline: 5px; }
@@ -500,10 +498,6 @@ button:disabled { opacity: .5; cursor: default; }
 .library-tools select,.library-tools input,.project-options input:not([hidden]),.project-options select { max-width:100%; }
 .precision-tools label,.display-options label,.library-tools label { display:block; }
 .precision-tools input { width:5em; }
-@media (min-width:1200px) {
-  .workspace-actions #maker-undo:not(:disabled) { display:inline-flex; align-items:center; gap:4px; width:auto; padding-inline:8px; }
-  #maker-undo:not(:disabled)::after { content:attr(aria-description); font-size:12px; }
-}
 
 #reset-beta-confirm { background: #932f30; color: white; }
 #maker-reset { color: #862c2d; }
@@ -548,4 +542,40 @@ button:disabled { opacity: .5; cursor: default; }
 .part-tools details summary { cursor:pointer; }
 @media (pointer:coarse) {
   #maker-finish-placement { min-height:44px; }
+}
+
+.edit-command-row { display:flex; align-items:center; justify-content:space-between; gap:2px; }
+.edit-icon-bar {
+  display:inline-flex;
+  align-items:center;
+  padding:0;
+  border:1px solid var(--line);
+  border-radius:6px;
+  background:white;
+}
+.edit-icon-bar button {
+  display:grid;
+  place-items:center;
+  width:44px;
+  height:42px;
+  padding:0;
+  border:0;
+  border-radius:4px;
+  color:var(--ink);
+  background:transparent;
+}
+.edit-icon-bar button:disabled { opacity:.38; }
+.edit-icon-bar button:enabled:hover { background:#edf2fa; }
+.edit-icon-bar button[aria-pressed=true] { color:#164881; background:#e3edff; }
+.edit-icon-bar #maker-undo { border-inline-start:1px solid var(--line); }
+.edit-icon-bar svg,.workspace-actions svg { width:22px; height:22px; }
+.workspace-actions #maker-export { display:inline-flex; align-items:center; justify-content:center; gap:6px; }
+#maker-move:only-child { grid-column:1/-1; }
+@media (max-width:700px) {
+  .edit-command-row { grid-column:1/-1; }
+  .workspace-heading { column-gap:4px; }
+}
+@media (max-width:440px) {
+  .workspace-actions #maker-export { width:44px; height:44px; }
+  .workspace-actions #maker-export span { display:none; }
 }

@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>テクニックパーツ設計 | Tileform Studio Beta</title>
   <meta name="description" content="テクニック用ビームを設計し、1Lパーツを組み立ててSTLで書き出せます。">
-  <link rel="stylesheet" href="./beta/technic.css?v=23">
+  <link rel="stylesheet" href="./beta/technic.css?v=24">
   <script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script>
 </head>
 <body class="technic-site">
@@ -26,15 +26,19 @@
         <button type="button" id="maker-range" aria-pressed="false">範囲選択</button>
       </div>
       <label class="level-control">Z <select id="maker-level" aria-label="作業面の高さ"></select></label>
-      <div class="editor-tools">
-        <button type="button" id="maker-clipboard-copy" title="Ctrl+C / ⌘C">コピー</button>
-        <button type="button" id="maker-paste" title="Ctrl+V / ⌘V">貼り付け</button>
-      </div>
     </div>
-    <div class="workspace-actions">
-      <button type="button" id="maker-undo" class="history-button" aria-label="元に戻す" title="元に戻す" aria-keyshortcuts="Control+Z Meta+Z">↩</button>
-      <button type="button" id="maker-redo" class="history-button" aria-label="やり直す" title="やり直す" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y">↪</button>
-      <button type="button" id="maker-export" disabled>STLを書き出す</button>
+    <div class="edit-command-row">
+      <div class="edit-icon-bar" role="group" aria-label="編集ツール">
+        <button type="button" id="maker-clipboard-copy" aria-label="コピー" title="コピー" aria-keyshortcuts="Control+C Meta+C"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
+        <button type="button" id="maker-paste" aria-label="貼り付け" title="貼り付け" aria-keyshortcuts="Control+V Meta+V"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5h3a2 2 0 0 1 2 2v13H4V7a2 2 0 0 1 2-2h3"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M8 11h8M8 15h5"/></svg></button>
+        <button type="button" id="maker-copy" aria-label="複製" title="複製" aria-pressed="false" aria-keyshortcuts="Control+D Meta+D"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="11" height="11" rx="2"/><path d="M19 9h1v11H9v-1"/><path d="M10.5 8v5m-2.5-2.5h5"/></svg></button>
+        <button type="button" id="maker-delete" aria-label="削除" title="削除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M9 6V4h6v2m3 0-1 14H7L6 6m4 4v6m4-6v6"/></svg></button>
+        <button type="button" id="maker-undo" aria-label="元に戻す" title="元に戻す" class="history-button" aria-keyshortcuts="Control+Z Meta+Z"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l-5 5 5 5m-5-5h10a5 5 0 0 1 5 5v2"/></svg><span class="visually-hidden">↩</span></button>
+        <button type="button" id="maker-redo" aria-label="やり直す" title="やり直す" class="history-button" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l5 5-5 5m5-5H10a5 5 0 0 0-5 5v2"/></svg><span class="visually-hidden">↪</span></button>
+      </div>
+      <div class="workspace-actions">
+        <button type="button" id="maker-export" aria-label="STLを書き出す" title="STLを書き出す" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg><span>STLを書き出す</span></button>
+      </div>
     </div>
   </div>
   <div class="assembly-editor">
@@ -101,8 +105,6 @@
         </div>
         <div class="part-actions maker-actions">
           <button type="button" id="maker-move" aria-pressed="false">移動</button>
-          <button type="button" id="maker-copy" title="Ctrl+D / ⌘D" aria-pressed="false">複製</button>
-          <button type="button" id="maker-delete">削除</button>
         </div>
         <div class="part-actions maker-actions">
           <button type="button" id="maker-raise">↑ 1段上へ</button>
@@ -217,7 +219,7 @@
 </dialog>
 <script type="module">
 import {browserSettings} from './settings.js?v=1.9.14-beta.1';
-import {setupLanguage} from './language.js?v=1.9.14-beta.22';
+import {setupLanguage} from './language.js?v=1.9.14-beta.23';
 setupLanguage(() => {}, browserSettings(true));
 const help = document.querySelector('#beta-help');
 const helpButton = document.querySelector('#help-open');

@@ -98,6 +98,7 @@ const english = {
   "前後": "Forward", "左右": "Sideways", "水平": "Workplane",
   "↑ 1段上へ": "↑ Up one layer", "↓ 1段下へ": "↓ Down one layer",
   "選んだ形に変更": "Use chosen shape",
+  "編集ツール": "Editing tools",
   "パーツの詳細": "Part settings",
   "前後に90°回転": "Tilt forward 90°", "左右に90°回転": "Tilt sideways 90°",
   "⤵ 前後に回転": "⤵ Tilt forward", "⤷ 左右に回転": "⤷ Tilt sideways", "↻ 水平に回転": "↻ Turn on workplane",
