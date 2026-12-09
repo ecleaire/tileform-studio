@@ -7,7 +7,7 @@
   <title>テクニックパーツ設計 | Tileform Studio Beta</title>
   <meta name="description" content="テクニック用ビームを設計し、1Lパーツを組み立ててSTLで書き出せます。">
   <link rel="icon" type="image/svg+xml" href="./beta/favicon.svg">
-  <link rel="stylesheet" href="./beta/technic.css?v=29">
+  <link rel="stylesheet" href="./beta/technic.css?v=30">
   <script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script>
 </head>
 <body class="technic-site">
@@ -88,6 +88,7 @@
       <div class="view-stage">
         <div class="view-mode-label"><span id="maker-mode" role="status">移動モード</span></div>
         <div id="maker-view"></div>
+        <button type="button" id="maker-panel-edge" aria-label="編集パネル" title="編集パネル" aria-controls="part-inspector" aria-expanded="true"><span aria-hidden="true"></span></button>
         <div class="note-layer"></div>
         <div class="beam-grips" hidden><button type="button" aria-label="始端を伸縮">↔</button><button type="button" aria-label="終端を伸縮">↔</button></div>
         <canvas id="touch-loupe" width="104" height="104" aria-hidden="true" hidden></canvas>
@@ -277,6 +278,6 @@ const helpButton = document.querySelector('#help-open');
 helpButton.onclick = () => help.showModal();
 help.onclose = () => helpButton.focus();
 </script>
-<script type="module" src="./beta/assembly.js?v=24"></script>
+<script type="module" src="./beta/assembly.js?v=25"></script>
 </body>
 </html>

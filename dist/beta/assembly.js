@@ -1089,11 +1089,10 @@ get('workplane').onclick=()=>{
   if(active) return;
   tool='workplane';status.textContent='作業面にするパーツの面を選んでください。';render();
 };
-get('panel').onclick=()=>{
-  const panel=document.querySelector('.maker-inspector');
-  panel.hidden=!panel.hidden;
-  panel.parentElement.classList.toggle('view-only',panel.hidden);
-  get('panel').setAttribute('aria-expanded',String(!panel.hidden));
+get('panel').onclick=get('panel-edge').onclick=()=>{
+  inspector.hidden=!inspector.hidden;
+  inspector.parentElement.classList.toggle('view-only',inspector.hidden);
+  for(const id of ['panel','panel-edge']) get(id).setAttribute('aria-expanded',String(!inspector.hidden));
 };
 setupLibrary('design',()=>serializeProject(assembly,notes),data=>{
   const {cells:updated,notes:loadedNotes}=parseProject(data);
@@ -1236,7 +1235,7 @@ get('rotate-forward').onclick=()=>rotateSelection('x',1,true);
 get('rotate-side').onclick=()=>rotateSelection('y',1,true);
 
 // Keep grid editing available while the 3D renderer starts.
-import('./assembly-view.js?v=15').then(({createView}) => {
+import('./assembly-view.js?v=16').then(({createView}) => {
   const selectFromView=index=>{
     const selecting=!tool && !copying && !activeShape && cells.has(index);
     selectCell(index);

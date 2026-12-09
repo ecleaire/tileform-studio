@@ -579,6 +579,9 @@ try{
       inspector.scrollTop=0;
       const editor=rect('#technic-assembly');
       const versionLabel=rect('#beta-version');
+      const compactDesktop=innerWidth<1200 ||
+        Math.abs((rect('#maker-export-menu').top+rect('#maker-export-menu').bottom)/2 -
+          (rect('.edit-icon-bar').top+rect('.edit-icon-bar').bottom)/2)<3;
       const versionFits=versionLabel.width>0 && versionLabel.right<=innerWidth;
       const editBar=[...document.querySelectorAll('.editor-tools button,.edit-icon-bar button,#maker-open-project,#maker-export-menu')];
       const editButtonsFit=editBar.every(button=>{
@@ -591,18 +594,23 @@ try{
         cameraTools.bottom<=view.top+1 &&
         rect('.more-tools summary').right<=cameraTools.right &&
         rect('#maker-show-parts').left>=cameraTools.left;
-      return {versionFits,toolbarPositions,editButtonsFit,stacked:panel.top>=view.bottom-1, stable, width:document.documentElement.scrollWidth,
+      return {compactDesktop,versionFits,toolbarPositions,editButtonsFit,stacked:panel.top>=view.bottom-1, stable, width:document.documentElement.scrollWidth,
         edgeToEdge:editor.left===0 && editor.right===document.documentElement.clientWidth &&
           getComputedStyle(document.querySelector('.view-mode-label')).borderTopWidth==='0px',
         usable:view.width>=220 && view.height>=115 && panel.height>=85 && panel.bottom<=innerHeight+1,
         navFits:nav.bottom<=view.bottom+1 && nav.right<=view.right+1,
         toolbar:rect('#maker-export-menu').right<=innerWidth+1 && rect('#maker-undo').left>=0};
     })()`);
-    assert.deepEqual(layout,{versionFits:true,toolbarPositions:true,editButtonsFit:true,stacked:width<height && width<=900,stable:true,width,edgeToEdge:true,usable:true,navFits:true,toolbar:true},'editor layout '+width+'×'+height);
+    assert.deepEqual(layout,{compactDesktop:true,versionFits:true,toolbarPositions:true,editButtonsFit:true,stacked:width<height && width<=900,stable:true,width,edgeToEdge:true,usable:true,navFits:true,toolbar:true},'editor layout '+width+'×'+height);
   }
   assert.deepEqual(await evaluate("[...document.querySelectorAll('.edit-icon-bar button')].map(button=>button.getAttribute('aria-label'))"),
     ['コピー','貼り付け','複製','削除','元に戻す','やり直す']);
   assert.ok(await evaluate("[...document.querySelectorAll('.edit-icon-bar button')].every(button=>button.disabled)"));
+  assert.equal(await evaluate("document.querySelector('#maker-panel-edge').checkVisibility()"),true);
+  await click('#maker-panel-edge');
+  assert.equal(await evaluate("document.querySelector('#maker-panel').getAttribute('aria-expanded')"),'false');
+  await click('#maker-panel');
+  assert.equal(await evaluate("document.querySelector('#maker-panel-edge').getAttribute('aria-expanded')"),'true');
   await send('Emulation.setTouchEmulationEnabled',{enabled:true});
   await click('#maker-measure');
   await click('[name="maker-shape"][value="beam"]');

@@ -46,8 +46,18 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
   controls.addEventListener('change',draw);
   const span = boardSize * PITCH;
   const center = (span-PITCH)/2;
-  const grid = new THREE.GridHelper(span,boardSize,0x8299b3,0xaebdd0);
-  grid.rotation.x = Math.PI/2;
+  const grid = new THREE.Group();
+  grid.name = 'technic-workplane';
+  const board = new THREE.Mesh(
+    new THREE.PlaneGeometry(span,span),
+    new THREE.MeshBasicMaterial({color:0xebf6f7})
+  );
+  board.position.z=-.03;
+  const cellLines = new THREE.GridHelper(span,boardSize,0x5b9ca8,0x9bc7d0);
+  const guideLines = new THREE.GridHelper(span,boardSize*4,0xcbdfe4,0xcbdfe4);
+  cellLines.rotation.x=guideLines.rotation.x=Math.PI/2;
+  guideLines.position.z=-.01;
+  grid.add(board,guideLines,cellLines);
   grid.position.set(center,-center,-.1);
   scene.add(grid,camera);
   let radius = span * .68;
