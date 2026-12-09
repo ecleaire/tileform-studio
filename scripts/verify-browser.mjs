@@ -572,19 +572,50 @@ try{
     assert.deepEqual(layout,{stacked:width<height && width<=900,stable:true,width,edgeToEdge:true,usable:true,navFits:true,toolbar:true},'editor layout '+width+'×'+height);
   }
   await send('Emulation.setTouchEmulationEnabled',{enabled:true});
-  await send('Emulation.setDeviceMetricsOverride',{width:393,height:740,deviceScaleFactor:1,mobile:true});
   await click('#maker-measure');
-  assert.equal(await evaluate(`(async()=>{
-    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-    const stage=document.querySelector('.view-stage').getBoundingClientRect();
-    const toolbar=document.querySelector('.camera-tools').getBoundingClientRect();
-    return [...document.querySelectorAll('.view-buttons button')].every(button=>{
-      const rect=button.getBoundingClientRect();
-      return rect.bottom<=Math.min(stage.bottom,toolbar.top) &&
-        rect.right<=stage.right && document.elementFromPoint(rect.x+rect.width/2,rect.y+rect.height/2)===button;
-    });
-  })()`),true,'mobile camera buttons remain tappable with dimensions open');
+  await click('[name="maker-shape"][value="beam"]');
+  await click('[data-cell="0"]');
+  await poll(()=>evaluate("document.querySelector('.beam-grips').checkVisibility()"),'selected beam controls');
+  for (const [width,height] of [[320,568],[393,740],[568,320],[844,390],[768,1024],[1024,768],[1024,1366],[1366,1024]]) {
+    await send('Emulation.setDeviceMetricsOverride',{width,height,deviceScaleFactor:1,mobile:true});
+    for(const expanded of [true,false,true]) {
+      const actual=await evaluate("document.querySelector('#maker-panel').getAttribute('aria-expanded')==='true'");
+      if(actual!==expanded) await click('#maker-panel');
+      const blocked=await evaluate(`(async()=>{
+        await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+        const stage=document.querySelector('.view-stage').getBoundingClientRect();
+        const dimensions=document.querySelector('#maker-dimensions').getBoundingClientRect();
+        const inspector=document.querySelector('.maker-inspector').getBoundingClientRect();
+        const cameraTools=document.querySelector('.camera-tools');
+        const controls=[...document.querySelectorAll('.cube-space,.view-buttons button,.rotation-tools button,.beam-grips button,.camera-tools button')]
+          .filter(control=>control.checkVisibility());
+        const blocked=[];
+        for(const control of controls) {
+          let r=control.getBoundingClientRect();
+          if(cameraTools.contains(control)) {
+            const toolbar=cameraTools.getBoundingClientRect();
+            if(r.left<toolbar.left) cameraTools.scrollLeft+=r.left-toolbar.left;
+            if(r.right>toolbar.right) cameraTools.scrollLeft+=r.right-toolbar.right;
+            r=control.getBoundingClientRect();
+          }
+          const inStage=control.closest('.view-stage');
+          const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
+          const outside=inStage && (r.top<stage.top-1 || r.bottom>stage.bottom+1 || r.left<stage.left-1 || r.right>stage.right+1);
+          const overlaps=box=>r.left<box.right-1 && r.right>box.left+1 && r.bottom>box.top+1 && r.top<box.bottom-1;
+          const overlapsPanel=${expanded} && overlaps(inspector);
+          if(outside || overlapsPanel || overlaps(dimensions) || !control.contains(hit)) {
+            blocked.push(control.id || control.getAttribute('aria-label') || control.className);
+          }
+        }
+        cameraTools.scrollLeft=0;
+        return blocked;
+      })()`);
+      assert.deepEqual(blocked,[],`camera and beam controls at ${width}×${height}, inspector ${expanded}`);
+    }
+  }
   await click('#maker-measure');
+  await click('#maker-undo');
+  await click('#maker-pointer');
   await send('Emulation.setTouchEmulationEnabled',{enabled:false});
   await send('Emulation.setDeviceMetricsOverride',{width:1280,height:844,deviceScaleFactor:1,mobile:false});
   assert.equal(await evaluate("document.querySelector('.part-tools').checkVisibility()"),false);

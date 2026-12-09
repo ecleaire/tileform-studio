@@ -509,3 +509,21 @@ button:disabled { opacity: .5; cursor: default; }
 
 #reset-beta-confirm { background: #932f30; color: white; }
 #maker-reset { color: #862c2d; }
+
+@media (pointer: coarse) {
+  /* Keep selected-part controls tappable even when the part is under the view cube or off-screen. */
+  .rotation-tools button, .beam-grips button {
+    top: auto !important;
+    bottom: 4px;
+    width: 44px;
+    height: 44px;
+    transform: none;
+  }
+  .rotation-tools button:first-of-type { left: 4px !important; }
+  .rotation-tools button:last-of-type { left: 52px !important; }
+  .beam-grips button:first-child { left: 100px !important; }
+  .beam-grips button:last-child { left: 148px !important; }
+  .view-stage:has(.rotation-tools:not([hidden]), .beam-grips:not([hidden])) #maker-status {
+    bottom: 52px;
+  }
+}
