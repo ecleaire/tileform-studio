@@ -59,7 +59,7 @@ try{
     },'published beta for '+version,180000);
     const {modelFile,presets}=await import('../dist/beta/technic-assets.js');
     const technicModels=[...presets].flatMap(shape=>['vertical','horizontal'].map(bore=>'beta/assets/'+modelFile({shape,bore})));
-    for(const file of [...technicModels,'index.html','beta/assembly-view.js','beta/rotation-handles.js','beta/technic.css','beta/favicon.svg','beta/technic-assets.js','beta/assembly.js','beta/project.js','beta/share-link.js','beta/assembly-solid.js','beta/assets/MetaFillet.stl','typography.css','guide.html','en.html','guide.css','sitemap.xml','changelog.html','changelog.css','history-dialog.js','history-dialog.css','formats.js','app.js','core.js','settings.js','split.js','split-panel.js','split-preview.js','language.js','export-worker.js','solid.js','style.css','assets/corner.stl','assets/edge.stl','assets/center.stl','assets/v2/corner.stl','assets/v2/edge.stl','assets/v2/center.stl','assets/v3/corner.stl','assets/v3/edge.stl','assets/v3/center.stl','vendor/manifold.wasm']){
+    for(const file of [...technicModels,'index.html','beta/assembly-view.js','beta/rotation-handles.js','beta/technic.css','beta/favicon.svg','beta/technic-assets.js','beta/assembly.js','beta/project.js','beta/share-link.js','beta/live-design.js','beta/assembly-solid.js','beta/assets/MetaFillet.stl','typography.css','guide.html','en.html','guide.css','sitemap.xml','changelog.html','changelog.css','history-dialog.js','history-dialog.css','formats.js','app.js','core.js','settings.js','split.js','split-panel.js','split-preview.js','language.js','export-worker.js','solid.js','style.css','assets/corner.stl','assets/edge.stl','assets/center.stl','assets/v2/corner.stl','assets/v2/edge.stl','assets/v2/center.stl','assets/v3/corner.stl','assets/v3/edge.stl','assets/v3/center.stl','vendor/manifold.wasm']){
       const response=await fetch(origin+'/'+file+'?v='+version,{signal:AbortSignal.timeout(15000),cache:'no-store'});
       assert.equal(response.status,200,'published '+file);
       const digest=buffer=>createHash('sha256').update(buffer).digest('hex');
@@ -1495,6 +1495,108 @@ try{
   assert.equal(await evaluate("Object.keys(localStorage).filter(k=>k.startsWith('tileform.beta.')).length"),0);
   assert.equal(await evaluate("document.querySelectorAll('.maker-cell .maker-piece:not([hidden])').length"),4);
   assert.equal(await evaluate("document.querySelector('#maker-level').value==='0' && document.querySelector('#maker-undo').disabled && !document.querySelector('#maker-design-list').length && !document.querySelector('#maker-template-list').length"),true);
+  const rtcCandidates=await evaluate(`(async()=>{
+    if(!globalThis.RTCPeerConnection) return false;
+    const peer=new RTCPeerConnection();
+    try {
+      peer.createDataChannel('probe');
+      await peer.setLocalDescription(await peer.createOffer());
+      for(let i=0;i<20 && peer.iceGatheringState!=='complete';i++) await new Promise(r=>setTimeout(r,100));
+      return /^a=candidate:/m.test(peer.localDescription.sdp);
+    } finally { peer.close(); }
+  })()`);
+  if(!rtcCandidates) {
+    console.log('No native ICE candidates. Testing live editing with an in-memory data channel.');
+    await evaluate(`(()=>{
+      window.__realRTC=globalThis.RTCPeerConnection;
+      const offers=new Map();
+      const candidate='a=candidate:fixture';
+      function pair() {
+        const first={},second={};
+        for(const [local,remote] of [[first,second],[second,first]]) {
+          local.readyState='connecting';
+          local.send=data=>queueMicrotask(()=>remote.onmessage?.({data}));
+        }
+        return [first,second];
+      }
+      globalThis.RTCPeerConnection=class {
+        iceGatheringState='complete';
+        createDataChannel() {
+          [this.channel,this.remoteChannel]=pair();
+          return this.channel;
+        }
+        async createOffer() {
+          this.key=crypto.randomUUID();
+          offers.set(this.key,this);
+          return {type:'offer',sdp:candidate+' '+this.key};
+        }
+        async createAnswer() {return {type:'answer',sdp:candidate+' '+this.key};}
+        async setLocalDescription(description) {this.localDescription=description;}
+        async setRemoteDescription(description) {
+          this.key=description.sdp.split(' ').at(-1);
+          const host=offers.get(this.key);
+          if(description.type==='offer') {
+            host.guest=this;
+            this.channel=host.remoteChannel;
+            this.ondatachannel?.({channel:this.channel});
+          } else {
+            for(const channel of [this.channel,this.remoteChannel]) channel.readyState='open';
+            queueMicrotask(()=>{
+              host.guest.channel.onopen?.();
+              host.channel.onopen?.();
+            });
+          }
+        }
+        close() {
+          for(const channel of [this.channel,this.remoteChannel]) {
+            if(channel && channel.readyState!=='closed') {
+              channel.readyState='closed';queueMicrotask(()=>channel.onclose?.());
+            }
+          }
+        }
+      };
+    })()`);
+  }
+  await click('.more-tools summary');
+  await click('#maker-live');
+  await click('#maker-live-invite');
+  await poll(()=>evaluate("document.querySelector('#maker-live-code').value.length>100"),'live invitation code');
+  const invitationCode=await evaluate("document.querySelector('#maker-live-code').value");
+  const answerCode=await evaluate(`(async()=>{
+    const {liveDesign}=await import('./beta/live-design.js?v=1');
+    window.__guestBoard={cells:new Map(),notes:[]};
+    window.__liveGuest=liveDesign({
+      read:()=>window.__guestBoard,
+      apply:state=>{window.__guestBoard=state;},
+      validate:async()=>true,
+      onState:state=>{window.__guestPeerState=state;},
+      onNotice:message=>{window.__guestNotice=message;}
+    });
+    return window.__liveGuest.join(${JSON.stringify(invitationCode)});
+  })()`);
+  await setField('maker-live-input',answerCode);
+  await click('#maker-live-connect');
+  await poll(()=>evaluate("window.__guestPeerState?.connected===1 && window.__guestBoard.cells.size>0"),'guest received host design');
+  await click('#live-design form button');
+  await click('#maker-pointer');
+  await click('#maker-note');
+  await chooseCell(17,15);
+  await setField('maker-note-text','ライブ共有');
+  await click('#note-dialog button[type=submit]');
+  await poll(()=>evaluate("window.__guestBoard.notes.some(n=>n.text==='ライブ共有')"),'host note synced to guest');
+  await evaluate(`(()=>{
+    const b=window.__guestBoard;
+    const cells=new Map(b.cells).set(16*21+5,{x:5,y:16,shape:'square',turn:0});
+    window.__guestBoard={cells,notes:[...b.notes,{id:crypto.randomUUID(),x:5,y:16,z:0,text:'ゲストの変更'}]};
+    window.__liveGuest.publish(window.__guestBoard);
+  })()`);
+  await poll(()=>evaluate("JSON.parse(localStorage.getItem('tileform.beta.assembly.v1')).notes.some(n=>n.text==='ゲストの変更')"),'guest note synced to host');
+  assert.ok((await savedParts()).some(p=>p.x===5 && p.y===16));
+  await click('.more-tools summary');
+  await click('#maker-live');
+  await click('#maker-live-stop');
+  await click('#live-design form button');
+  if(!rtcCandidates) await evaluate('globalThis.RTCPeerConnection=window.__realRTC');
   await click('#normal-link');
   await poll(()=>evaluate("Boolean(document.querySelector('#beta-link')) && !document.querySelector('#export')?.disabled"),'standard app from beta');
   await poll(async()=>(await counts()).length>0,'standard split list restored after navigation');

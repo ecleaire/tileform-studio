@@ -111,6 +111,21 @@ const english = {
   "その他のツール": "More tools", "グループ化": "Group", "グループ解除": "Ungroup", "整列": "Align",
   "反転して複製": "Mirror copy", "設計を読み込む": "Import design", "設計を共有": "Share design",
   "設計を共有できませんでした。": "Could not share the design.",
+  "同時編集": "Collaborate live", "招待コードを作成": "Create invitation code", "招待に参加": "Join invitation",
+  "招待コードを相手に送り、相手から受け取った応答コードを入力すると接続します。主催者がページを閉じると終了します。参加すると主催者の設計に切り替わります。": "Send an invitation code, then enter the other editor’s reply code. The session ends when the host closes the page. Joining opens the host’s design.",
+  "招待コードを送り、応答コードを入力してください。": "Send the invitation and enter the reply code.",
+  "応答コードを主催者に送ってください。": "Send your reply code to the host.",
+  "接続中は編集内容が全員に反映されます。「元に戻す」は切断後に使えます。": "Edits are shared with all connected editors. Undo becomes available after disconnecting.",
+  "受け取ったコード": "Received code", "応答コードで接続": "Connect with reply", "相手に渡すコード": "Code to send",
+  "コードをコピー": "Copy code", "切断": "Disconnect", "変更を同期中…": "Syncing changes…",
+  "相手との接続を待っています。": "Waiting to connect.", "接続コードを処理中…": "Processing connection code…",
+  "接続に失敗しました。ネットワークを変えて再試行してください。": "The connection failed. Try a different network.",
+  "接続できませんでした。コードを確認してください。": "Could not connect. Check the code.",
+  "同期が終わってから操作してください。": "Wait for syncing to finish before editing.",
+  "このブラウザまたはネットワークでは直接接続できません。": "This browser or network prevents a direct connection.",
+  "コードをコピーしました。": "Code copied.", "同時編集を同期できませんでした。": "Could not sync the live design.",
+  "同じ位置が先に更新されました。最新の状態で操作してください。": "The same location was already updated. Try your edit again.",
+  "接続や配置に問題があるため、変更は反映されませんでした。": "The edit was rejected because the resulting placement is invalid.",
   "共有リンクを作成": "Create share link",
   "リンクを受け取った人は、この設計を自分のブラウザで開いて編集できます。リンクにはメモも含まれます。": "Anyone with the link can open and edit a copy of this design. Notes are included.",
   "共有リンク": "Share link", "リンクをコピー": "Copy link", "JSONで共有": "Share JSON",
@@ -439,6 +454,7 @@ export function tr(text) {
     .replace(/^(.+)を配置$/, (_, shape) => 'Place '+(english[shape]||shape))
     .replace(/^次の未接続部分へ (.+)$/, 'Next disconnected component $1')
     .replace(/^(.+)を(取り消す|やり直す)$/, (_, action, verb) => (verb==='取り消す'?'Undo ':'Redo ')+(english[action]||action))
+    .replace(/^接続中 · (\d+)台$/, 'Connected · $1 peers')
     .replace(/^列 (\d+) · 行 (\d+)(?: · (.+))?$/, (_, col, row, part) => `Column ${col} · Row ${row}${part ? ' · ' + english[part] : ''}`)
     .replace(/^(\d+)個を選択$/, '$1 selected')
     .replace(/^(\d+) ピース$/, '$1 pieces')

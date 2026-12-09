@@ -7,7 +7,7 @@
   <title>テクニックパーツ設計 | Tileform Studio Beta</title>
   <meta name="description" content="テクニック用ビームを設計し、1Lパーツを組み立ててSTLで書き出せます。">
   <link rel="icon" type="image/svg+xml" href="./beta/favicon.svg">
-  <link rel="stylesheet" href="./beta/technic.css?v=31">
+  <link rel="stylesheet" href="./beta/technic.css?v=32">
   <script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script>
 </head>
 <body class="technic-site">
@@ -60,6 +60,7 @@
           <button type="button" id="maker-tool-mirror">反転して複製</button>
           <button type="button" id="maker-workplane" aria-pressed="false">作業面を選択</button>
           <button type="button" id="maker-share-project" aria-haspopup="dialog">共有リンクを作成</button>
+          <button type="button" id="maker-live" aria-haspopup="dialog">同時編集</button>
         </div>
       </details>
       <output id="maker-distance-result" aria-live="polite"></output>
@@ -86,7 +87,7 @@
     <figure class="assembly-view">
       <div id="maker-dimensions" hidden><span>全体（幅 × 奥行 × 高さ）</span> <output id="maker-size"></output><br><span>選択パーツ（長さ）</span> <output id="maker-part-length"></output></div>
       <div class="view-stage">
-        <div class="view-mode-label"><span id="maker-mode" role="status">移動モード</span></div>
+        <div class="view-mode-label"><span id="maker-mode" role="status">移動モード</span><button type="button" id="maker-live-indicator" hidden>同時編集</button></div>
         <div id="maker-view"></div>
         <button type="button" id="maker-panel-edge" aria-label="編集パネル" title="編集パネル" aria-controls="part-inspector" aria-expanded="true"><span aria-hidden="true"></span></button>
         <div class="note-layer"></div>
@@ -224,6 +225,26 @@
     </div>
   </form>
 </dialog>
+<dialog id="live-design" aria-labelledby="live-title">
+  <h2 id="live-title">同時編集</h2>
+  <p>招待コードを相手に送り、相手から受け取った応答コードを入力すると接続します。主催者がページを閉じると終了します。参加すると主催者の設計に切り替わります。</p>
+  <p>接続中は編集内容が全員に反映されます。「元に戻す」は切断後に使えます。</p>
+  <div class="live-connection">
+    <button type="button" id="maker-live-invite">招待コードを作成</button>
+    <button type="button" id="maker-live-join">招待に参加</button>
+    <label for="maker-live-input">受け取ったコード</label>
+    <textarea id="maker-live-input" rows="2" maxlength="16000" spellcheck="false"></textarea>
+    <button type="button" id="maker-live-connect" disabled>応答コードで接続</button>
+    <label for="maker-live-code">相手に渡すコード</label>
+    <textarea id="maker-live-code" rows="2" readonly spellcheck="false"></textarea>
+    <button type="button" id="maker-live-copy" disabled>コードをコピー</button>
+  </div>
+  <p id="maker-live-status" role="status"></p>
+  <div class="share-actions">
+    <button type="button" id="maker-live-stop" disabled>切断</button>
+    <form method="dialog"><button>閉じる</button></form>
+  </div>
+</dialog>
 <dialog id="share-design" aria-labelledby="share-design-title">
   <h2 id="share-design-title">共有リンクを作成</h2>
   <p>リンクを受け取った人は、この設計を自分のブラウザで開いて編集できます。リンクにはメモも含まれます。</p>
@@ -289,7 +310,7 @@
 </dialog>
 <script type="module">
 import {browserSettings} from './settings.js?v=1.9.14-beta.1';
-import {setupLanguage} from './language.js?v=1.9.14-beta.28';
+import {setupLanguage} from './language.js?v=1.9.14-beta.29';
 document.querySelector('#beta-version').textContent='v'+document.documentElement.dataset.serviceVersion;
 setupLanguage(() => {}, browserSettings(true));
 const help = document.querySelector('#beta-help');
@@ -297,6 +318,6 @@ const helpButton = document.querySelector('#help-open');
 helpButton.onclick = () => help.showModal();
 help.onclose = () => helpButton.focus();
 </script>
-<script type="module" src="./beta/assembly.js?v=26"></script>
+<script type="module" src="./beta/assembly.js?v=27"></script>
 </body>
 </html>

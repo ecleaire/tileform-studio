@@ -4,6 +4,7 @@ import {boardSize, holeCenterHeight, workspaceSize, buildAssembly, cellKey, voxe
 
 import {directions as steps,parseProject,parseNotes,serializeProject} from './project.js?v=5';
 import {createShareLink,readShareLink} from './share-link.js?v=1';
+import {liveDesign} from './live-design.js?v=1';
 import {PITCH} from '../core.js?v=1.9.14';
 const storage = browserSettings(true);
 const key = 'tileform.assembly.v1';
@@ -173,13 +174,13 @@ function render() {
   get('change').disabled = batch.size>0 || !activeShape || !cells.has(selected) || activeShape==='beam' || Boolean(cells.get(selected)?.beam);
   get('shape-replace').hidden=get('change').disabled;
   get('move').setAttribute('aria-pressed',String(moving));
-  get('undo').disabled = !history.length;
-  get('redo').disabled = !redoHistory.length;
+  get('undo').disabled = Boolean(liveRole) || !history.length;
+  get('redo').disabled = Boolean(liveRole) || !redoHistory.length;
   for (const [id,list,verb] of [['undo',history,'取り消す'],['redo',redoHistory,'やり直す']]) {
     const text=list.length?list.at(-1).label+'を'+verb:(id==='undo'?'元に戻す':'やり直す');
     get(id).title=text; get(id).setAttribute('aria-description',text);
   }
-  get('recover').hidden=(assembly.size!==0 || notes.length!==0) || history.at(-1)?.label!=='全消去';
+  get('recover').hidden=Boolean(liveRole) || (assembly.size!==0 || notes.length!==0) || history.at(-1)?.label!=='全消去';
   get('clear').disabled = !assembly.size && !notes.length;
   download.disabled = exporting || !assembly.size;
 }
@@ -189,6 +190,7 @@ function persist() {
 }
 
 function save() {
+  liveSession?.publish({cells:assembly,notes});
   persist();
   render();
 }
@@ -218,6 +220,10 @@ function orientConnections(layout, previous) {
 
 function edit(next, nextSelection = selected, nextBatch = new Set(), preserve = [], replacement=null, action=null, explicitLevel=null, nextNotes=notes) {
   if (checkingSupport) return false;
+  if(liveSession.busy) {
+    status.textContent='同期が終わってから操作してください。';
+    return false;
+  }
   const copiedPart = copying && next.get(nextSelection);
   if (!replacement) orientConnections(next,cells);
   if (copiedPart) next.set(nextSelection,copiedPart);
@@ -861,7 +867,7 @@ document.querySelector('#reset-beta-confirm').onclick=()=>{
   location.reload();
 };
 function restoreEdit(from,to) {
-  if (!from.length) return;
+  if (liveRole || !from.length) return;
   editRevision++; checkingSupport=false; pendingRotations.length=0;
   to.push({cells,selected,batch,level,assembly,notes,label:from.at(-1).label});
   const previous=assembly;
@@ -1054,11 +1060,12 @@ function placeNote(index) {
   editNote({id:crypto.randomUUID(),x:index%boardSize,y:Math.floor(index/boardSize),z:level,text:''});
 }
 function saveNotes(next,label) {
-  if(checkingSupport) return;
+  if(checkingSupport || liveSession?.busy) return;
   redoHistory.length=0;
   history.push({cells,selected,batch,level,assembly,notes,label});
   if(history.length>50) history.shift();
   notes=next;
+  liveSession?.publish({cells:assembly,notes});
   usePointer();
   persist();
   noteDialog.close();
@@ -1113,6 +1120,102 @@ get('save-project').onclick=()=>{
   setTimeout(()=>URL.revokeObjectURL(link.href),10000);
 };
 get('open-project').onclick=()=>get('project-file').click();
+const liveDialog=document.querySelector('#live-design');
+const liveInput=get('live-input'), liveCode=get('live-code'), liveStatus=get('live-status');
+let liveRole=null, invitation=null, openingConnection=false, checkpoint=null;
+let connectionState={role:null,connected:0,pending:false};
+function showLiveStatus() {
+  const {role,connected,pending}=connectionState;
+  liveStatus.textContent=connected ? (pending?'変更を同期中…':`接続中 · ${connected}台`) :
+    invitation ? '招待コードを送り、応答コードを入力してください。' :
+    role==='guest' && liveCode.value ? '応答コードを主催者に送ってください。' :
+    role ? '相手との接続を待っています。' : '';
+  get('live-invite').disabled=openingConnection || Boolean(invitation) || role==='guest';
+  get('live-join').disabled=openingConnection || Boolean(role);
+  get('live-connect').disabled=openingConnection || !invitation;
+  get('live-copy').disabled=!liveCode.value;
+  get('live-stop').disabled=openingConnection || !role;
+  get('live-indicator').hidden=connected===0;
+}
+function applyLiveDesign(next) {
+  editRevision++;
+  checkingSupport=false;
+  pendingRotations.length=0;
+  keepHiddenParts(assembly,next.cells);
+  assembly=next.cells;notes=next.notes;
+  cells=splitLayers(assembly).get(level) ?? new Map();
+  if(!cells.has(selected)) selected=null;
+  batch=new Set([...batch].filter(key=>cells.has(key)));
+  if(selected===null) copying=moving=false;
+  resetTool();
+  persist();
+  render();
+}
+const liveSession=liveDesign({
+  read:()=>({cells:assembly,notes}),
+  apply:applyLiveDesign,
+  validate:async({cells})=>{
+    while(checkingSupport && liveRole==='host') await new Promise(resolve=>setTimeout(resolve,50));
+    return ![...cells.values()].some(p=>p.z) || await buildAssembly(cells,await loadAssemblyFiles(cells),true);
+  },
+  onState:state=>{
+    if(state.role && !liveRole) checkpoint={cells,selected,batch,level,assembly,notes,label:'同時編集'};
+    if(!state.role && liveRole) {
+      if(checkpoint && (checkpoint.assembly!==assembly || checkpoint.notes!==notes)) {
+        history.push(checkpoint);
+        if(history.length>50) history.shift();
+        redoHistory.length=0;
+      }
+      checkpoint=null;invitation=null;
+    }
+    liveRole=state.role;
+    connectionState=state;
+    showLiveStatus();
+    render();
+  },
+  onNotice:message=>{status.textContent=liveStatus.textContent=message;}
+});
+async function connectLive(action) {
+  if(openingConnection || checkingSupport) return;
+  openingConnection=true;
+  showLiveStatus();
+  liveStatus.textContent='接続コードを処理中…';
+  try {
+    await action();
+    openingConnection=false;
+    showLiveStatus();
+  } catch(error) {
+    openingConnection=false;
+    showLiveStatus();
+    liveStatus.textContent=error.name==='NetworkError'?'このブラウザまたはネットワークでは直接接続できません。':'接続できませんでした。コードを確認してください。';
+  }
+}
+get('live').onclick=get('live-indicator').onclick=()=>{showLiveStatus();liveDialog.showModal();};
+get('live-invite').onclick=()=>connectLive(async()=>{
+  invitation=await liveSession.invite();
+  liveCode.value=invitation.code;
+  liveInput.value='';
+});
+get('live-join').onclick=async()=>{
+  if(!liveInput.value.trim()) {liveInput.focus();return;}
+  await connectLive(async()=>{liveCode.value=await liveSession.join(liveInput.value.trim());});
+};
+get('live-connect').onclick=async()=>{
+  if(!invitation || !liveInput.value.trim()) {liveInput.focus();return;}
+  await connectLive(async()=>{
+    await liveSession.connect(invitation.id,liveInput.value.trim());
+    invitation=null;liveInput.value='';liveCode.value='';
+  });
+};
+get('live-copy').onclick=async()=>{
+  try {await navigator.clipboard.writeText(liveCode.value);liveStatus.textContent='コードをコピーしました。';}
+  catch {liveCode.focus();liveCode.select();}
+};
+get('live-stop').onclick=()=>{
+  liveInput.value='';liveCode.value='';
+  liveSession.stop();
+};
+
 const shareDialog=document.querySelector('#share-design');
 const shareStatus=get('share-status'), shareField=get('share-url'), copyLink=get('share-copy');
 let shareRequest=0;
@@ -1190,7 +1293,7 @@ sharedDialog.addEventListener('close',()=>{
   dismissShareHash();
 });
 get('open-shared').onclick=()=>{
-  if(!incomingDesign || checkingSupport) return;
+  if(!incomingDesign || checkingSupport || liveSession.busy) return;
   const {cells:next,notes:loadedNotes}=incomingDesign;
   const levels=splitLayers(next);
   const firstLevel=Math.min(...levels.keys(),...loadedNotes.map(note=>note.z));
