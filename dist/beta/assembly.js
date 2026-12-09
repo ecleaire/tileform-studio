@@ -2,7 +2,7 @@ import {browserSettings} from '../settings.js?v=1.9.14-beta.1';
 import {partWidth, loadTechnicSTL, presets, modelFile, boreDiameter, holeAxis, withHoleAxis, rollPart} from './technic-assets.js?v=4';
 import {boardSize, holeCenterHeight, workspaceSize, buildAssembly, cellKey, voxelKey, splitLayers, levelHeights, filletFile, insideCorners} from './assembly-solid.js?v=8';
 
-import {directions as steps,parseProject,serializeProject} from './project.js?v=4';
+import {directions as steps,parseProject,parseNotes,serializeProject} from './project.js?v=5';
 import {PITCH} from '../core.js?v=1.9.14';
 const storage = browserSettings(true);
 const key = 'tileform.assembly.v1';
@@ -26,7 +26,7 @@ const fromPieces = pieces => new Map(pieces.map(piece => [cellKey(piece.x, piece
 const shapeNames = {square:'1L 角型','one-rounded':'1L 片端丸型','two-rounded':'1L 両端丸型'};
 const inBoard = value => Number.isInteger(value) && value >= 0 && value < boardSize;
 let cells = fromPieces(example), selected = null, moving = false, exporting = false, focusCell = cellKey(4,4);
-let level=0, assembly=new Map(cells), clipboard;
+let level=0, assembly=new Map(cells), clipboard, notes=[];
 const hiddenParts=new Set();
 const isPartHidden=(index,z)=>index!=null && hiddenParts.has(index+z*boardSize**2);
 function keepHiddenParts(previous,next) {
@@ -72,6 +72,7 @@ let refreshView = () => {};
 try {
   const record = JSON.parse(storage.getItem(key));
   const legacy = Array.isArray(record);
+  notes=parseNotes(record?.notes);
   const saved = legacy ? record : record?.pieces;
   if (Array.isArray(saved) && saved.length <= boardSize ** 3 && saved.every(piece => inBoard(piece?.x)
     && inBoard(piece.y) && inBoard(piece.z ?? 0) && presets.has(piece.shape) && [0,1,2,3].includes(piece.turn))) {
@@ -127,10 +128,12 @@ function render() {
   get('multi').setAttribute('aria-pressed',String(tool==='multi'));
   get('copy').setAttribute('aria-pressed',String(copying));
   get('show-parts').disabled=!hiddenParts.size;
+  get('workplane').setAttribute('aria-pressed',String(tool==='workplane'));
+  get('note').setAttribute('aria-pressed',String(tool==='note'));
   get('placement').hidden=!activeShape || Boolean(tool);
   const shapeName=activeShape==='beam'?'直線ビーム':shapeNames[activeShape];
   get('mode').classList.toggle('placing',Boolean(activeShape && !tool));
-  get('mode').textContent = ({align:'穴中心を整列',multi:'複数選択',range:'範囲選択',endpoints:'始点・終点で配置',distance:'穴中心間距離',mirror:'左右反転して複製',paste:'貼り付け'})[tool] || (copying ? '複製モード' : activeShape ? shapeName+'を配置' : '移動モード');
+  get('mode').textContent = ({note:'メモを配置',workplane:'作業面を選択',align:'穴中心を整列',multi:'複数選択',range:'範囲選択',endpoints:'始点・終点で配置',distance:'穴中心間距離',mirror:'左右反転して複製',paste:'貼り付け'})[tool] || (copying ? '複製モード' : activeShape ? shapeName+'を配置' : '移動モード');
   showBeamOptions();
   const members = boreSelection();
   get('raise').disabled=!members.length || level+1>=boardSize || heights[level+1]>=workspaceSize;
@@ -139,6 +142,9 @@ function render() {
   const objects=new Set(members.map(part=>part.beam ?? part));
   get('selection-name').textContent=objects.size>1 ? objects.size+'個を選択' :
     members[0]?.beam ? '直線ビーム' : shapeNames[members[0]?.shape] ?? '';
+  get('group').disabled=objects.size<2 || members.every(p=>p.group && p.group===members[0].group);
+  get('ungroup').disabled=!members.some(p=>p.group);
+  for(const id of ['tool-align','tool-mirror']) get(id).disabled=!members.length;
   get('bore').hidden = !activeShape;
   get('bore-axis').value = placementBore;
   get('selected-bore').hidden = !members.length;
@@ -172,13 +178,13 @@ function render() {
     const text=list.length?list.at(-1).label+'を'+verb:(id==='undo'?'元に戻す':'やり直す');
     get(id).title=text; get(id).setAttribute('aria-description',text);
   }
-  get('recover').hidden=assembly.size!==0 || history.at(-1)?.label!=='全消去';
-  get('clear').disabled = !assembly.size;
+  get('recover').hidden=(assembly.size!==0 || notes.length!==0) || history.at(-1)?.label!=='全消去';
+  get('clear').disabled = !assembly.size && !notes.length;
   download.disabled = exporting || !assembly.size;
 }
 
 function persist() {
-  try { storage.setItem(key,JSON.stringify({level,pieces:[...assembly.values()]})); } catch {}
+  try { storage.setItem(key,JSON.stringify({level,pieces:[...assembly.values()],notes})); } catch {}
 }
 
 function save() {
@@ -209,7 +215,7 @@ function orientConnections(layout, previous) {
   }
 }
 
-function edit(next, nextSelection = selected, nextBatch = new Set(), preserve = [], replacement=null, action=null, explicitLevel=null) {
+function edit(next, nextSelection = selected, nextBatch = new Set(), preserve = [], replacement=null, action=null, explicitLevel=null, nextNotes=notes) {
   if (checkingSupport) return false;
   const copiedPart = copying && next.get(nextSelection);
   if (!replacement) orientConnections(next,cells);
@@ -230,11 +236,12 @@ function edit(next, nextSelection = selected, nextBatch = new Set(), preserve = 
   function commit() {
     redoHistory.length=0;
     const label=action ?? (updated.size>assembly.size ? 'パーツ追加' : updated.size<assembly.size ? 'パーツ削除' : 'パーツ編集');
-    history.push({cells,selected,batch,level,assembly,label});
+    history.push({cells,selected,batch,level,assembly,notes,label});
     if (history.length>50) history.shift();
     keepHiddenParts(assembly,updated);
     batch=nextBatch; resetTool(); assembly=updated; level=targetLevel;
     cells=next;
+    notes=nextNotes;
     selected=nextSelection;
     copying=moving=false;
     status.textContent='';
@@ -282,10 +289,41 @@ function groupOf(piece) {
   return piece?.beam ? [...cells.values()].filter(item=>item.beam===piece.beam).sort((a,b)=>a.offset-b.offset) : [];
 }
 
+function linkedParts(piece) {
+  if(piece.group) return [...cells.values()].filter(p=>p.group===piece.group);
+  return piece.beam ? groupOf(piece) : [piece];
+}
+function cloneLinks(piece,ids) {
+  for(const field of ['beam','group']) {
+    const id=piece[field];
+    if(!id) continue;
+    if(!ids.has(id)) ids.set(id,crypto.randomUUID());
+    piece[field]=ids.get(id);
+  }
+}
+function setGrouping(enabled) {
+  const parts=boreSelection();
+  const next=new Map(cells), id=enabled?crypto.randomUUID():null;
+  for(const p of parts) {
+    const changed={...p};
+    if(id) changed.group=id; else delete changed.group;
+    next.set(cellKey(p.x,p.y),changed);
+  }
+  edit(next,selected,enabled?new Set(parts.map(p=>cellKey(p.x,p.y))):new Set(),parts.map(p=>next.get(cellKey(p.x,p.y))),null,enabled?'グループ化':'グループ解除');
+}
+get('group').onclick=()=>setGrouping(true);
+get('ungroup').onclick=()=>setGrouping(false);
+get('tool-align').onclick=()=>{
+  if(inspector.hidden) get('panel').click();
+  inspector.querySelector('.precision-tools').open=true;
+  get('align').click();
+};
+get('tool-mirror').onclick=()=>get('mirror').click();
+
 function boreSelection() {
   if (batch.size) return [...batch].map(key=>cells.get(key));
   const part=cells.get(selected);
-  return part?.beam ? groupOf(part) : part ? [part] : [];
+  return part ? linkedParts(part) : [];
 }
 get('bore-axis').onchange=event=>{
   placementBore=event.target.value;
@@ -360,12 +398,12 @@ function loadBeam(parts) {
   dimensionTab(true);
 }
 function beamParts(x,y,design,beam) {
-  const {length,direction,bore='vertical',thickness} = design;
+  const {length,direction,bore='vertical',thickness,group} = design;
   const [dx,dy] = steps[direction];
   return Array.from({length},(_,offset) => {
     const first=offset===0, last=offset===length-1;
     return withHoleAxis({x:x+dx*offset,y:y+dy*offset,shape:first||last?'two-rounded':'square',
-      turn:first?(direction+3)%4:last?(direction+1)%4:0,beam,offset,direction,bore,thickness},design.axis ?? holeAxis({...design,beam:true}));
+      turn:first?(direction+3)%4:last?(direction+1)%4:0,beam,offset,direction,bore,thickness,...(group?{group}:{})},design.axis ?? holeAxis({...design,beam:true}));
   });
 }
 
@@ -381,7 +419,7 @@ function endpointDesign(anchor,x,y,report) {
 
 function transformed(x,y,source,operation) {
   const pivot = cells.get(source), members = batch.has(source) ? [...batch].map(k=>cells.get(k)) :
-    pivot.beam ? groupOf(pivot) : [pivot];
+    linkedParts(pivot);
   return members.map(piece=>{
     const dx=piece.x-pivot.x, dy=piece.y-pivot.y;
     const p={...piece,x:x+dx,y:y+dy};
@@ -414,10 +452,7 @@ function batchEdit(x,y,source,operation) {
   }
   const ids=new Map(), keys=new Set();
   for (const p of pieces) {
-    if (duplicate && p.beam) {
-      if (!ids.has(p.beam)) ids.set(p.beam,crypto.randomUUID());
-      p.beam=ids.get(p.beam);
-    }
+    if(duplicate) cloneLinks(p,ids);
     const key=cellKey(p.x,p.y);
     keys.add(key); next.set(key,p);
   }
@@ -431,8 +466,7 @@ function rectangle(a,b) {
   for (const [key,p] of cells) {
     if (isPartHidden(key,level)) continue;
     if (p.x<Math.min(ax,bx)||p.x>Math.max(ax,bx)||p.y<Math.min(ay,by)||p.y>Math.max(ay,by)) continue;
-    if (p.beam) for (const member of groupOf(p)) keys.add(cellKey(member.x,member.y));
-    else keys.add(key);
+    for (const member of linkedParts(p)) keys.add(cellKey(member.x,member.y));
   }
   return keys;
 }
@@ -496,7 +530,7 @@ function planAt(x,y,source,gestureStart) {
   const part = cells.get(source ?? selected);
   let pieces, old = [];
   if (part && (source != null || copying || !activeShape)) {
-    const group = part.beam ? groupOf(part) : [part];
+    const group = linkedParts(part);
     const anchor = copying ? group[0] : part;
     pieces = group.map(p=>({...p,x:x+p.x-anchor.x,y:y+p.y-anchor.y}));
     if (!copying) old = group;
@@ -650,6 +684,9 @@ function movePart(source,index) {
   const piece = cells.get(source);
   if (!piece || source === index) return;
   const x = index % boardSize, y = Math.floor(index / boardSize);
+  if(piece.group && !batch.has(source)) {
+    batch=new Set(linkedParts(piece).map(p=>cellKey(p.x,p.y))); selected=source;
+  }
   if (batch.has(source)) return batchEdit(x,y,source,'move');
   const group = groupOf(piece);
   if (group.length) {
@@ -698,6 +735,8 @@ function alignTo(index,z) {
 }
 function selectCell(index) {
   pendingRotations.length=0;
+  if(tool==='note') return placeNote(index);
+  if(tool==='workplane') {selectWorkplane(level);return;}
   if(isPartHidden(index,level)) {
     status.textContent='この位置に非表示のパーツがあります。'; return;
   }
@@ -707,7 +746,7 @@ function selectCell(index) {
   if (tool==='multi') {
     const piece=cells.get(index);
     if(!piece) return;
-    const keys=(piece.beam?groupOf(piece):[piece]).map(p=>cellKey(p.x,p.y));
+    const keys=linkedParts(piece).map(p=>cellKey(p.x,p.y));
     const remove=keys.every(k=>batch.has(k));
     batch=new Set(batch);
     for(const k of keys) { if(remove) batch.delete(k); else batch.add(k); }
@@ -718,7 +757,7 @@ function selectCell(index) {
     if (plan.some(p=>p.blocked)) {status.textContent='配置できる空きマスが足りません。';view?.markCells(plan.filter(p=>p.blocked),level);return;}
     const next=new Map(cells), ids=new Map(), keys=new Set(), added=[];
     for (const {blocked,...p} of plan) {
-      if(p.beam) { if(!ids.has(p.beam)) ids.set(p.beam,crypto.randomUUID()); p.beam=ids.get(p.beam); }
+      cloneLinks(p,ids);
       const k=cellKey(p.x,p.y); keys.add(k); next.set(k,p); added.push(p);
     }
     edit(next,index,keys.size>1?keys:new Set(),added,null,'貼り付け'); return;
@@ -738,7 +777,7 @@ function selectCell(index) {
   } else if (moving) {
     movePart(selected,index);
   } else if (cells.has(index)) {
-    if (!batch.has(index)) batch=new Set();
+    if (!batch.has(index)) batch=cells.get(index).group ? new Set(linkedParts(cells.get(index)).map(p=>cellKey(p.x,p.y))) : new Set();
     selected = index;
     const group = groupOf(cells.get(index));
     if (group.length) loadBeam(group);
@@ -804,7 +843,7 @@ get('delete').onclick = () => {
 };
 get('l').onclick = () => edit(fromPieces(example),null);
 get('line').onclick = () => edit(fromPieces(line),null);
-get('clear').onclick = () => edit(new Map(),null,new Set(),[],new Map(),'全消去');
+get('clear').onclick = () => edit(new Map(),null,new Set(),[],new Map(),'全消去',0,[]);
 const resetDialog=document.querySelector('#reset-beta');
 get('reset').onclick=()=>resetDialog.showModal();
 document.querySelector('#reset-beta-confirm').onclick=()=>{
@@ -823,9 +862,9 @@ document.querySelector('#reset-beta-confirm').onclick=()=>{
 function restoreEdit(from,to) {
   if (!from.length) return;
   editRevision++; checkingSupport=false; pendingRotations.length=0;
-  to.push({cells,selected,batch,level,assembly,label:from.at(-1).label});
+  to.push({cells,selected,batch,level,assembly,notes,label:from.at(-1).label});
   const previous=assembly;
-  ({cells,selected,batch,level,assembly} = from.pop());
+  ({cells,selected,batch,level,assembly,notes} = from.pop());
   keepHiddenParts(previous,assembly);
   if(hiddenParts.size) {
     batch=new Set([...batch].filter(index=>!isPartHidden(index,level)));
@@ -871,7 +910,7 @@ get('repeat').onclick=()=>{
       }
       const copy={...p,x,y};
       if(z) copy.z=z;
-      if(p.beam) { if(!ids.has(p.beam)) ids.set(p.beam,crypto.randomUUID());copy.beam=ids.get(p.beam); }
+      cloneLinks(copy,ids);
       updated.set(voxelKey(x,y,z),copy);
     }
   }
@@ -975,24 +1014,83 @@ setupLibrary('template',()=>{
   const parts=boreSelection();
   return serializeProject(new Map(parts.map(p=>[cellKey(p.x,p.y),p])));
 },data=>{
-  const parts=[...parseProject(data).values()], anchor=parts[0];
+  const parts=[...parseProject(data).cells.values()], anchor=parts[0];
   clipboard=parts.map(p=>{const copy={...p,x:p.x-anchor.x,y:p.y-anchor.y};delete copy.z;return copy;});
   armPaste();
 });
+const noteDialog=document.querySelector('#note-dialog'), noteText=get('note-text');
+const toolMenu=document.querySelector('.more-tools');
+toolMenu.addEventListener('click',event=>{
+  if(event.target.closest('button:not(:disabled)')) toolMenu.open=false;
+});
+document.addEventListener('pointerdown',event=>{
+  if(toolMenu.open && !toolMenu.contains(event.target)) toolMenu.open=false;
+});
+let draftNote;
+function editNote(note) {
+  if(checkingSupport) return;
+  draftNote=note;
+  noteText.value=note.text;
+  get('note-delete').hidden=!notes.some(item=>item.id===note.id);
+  noteDialog.showModal();
+}
+function placeNote(index) {
+  if(notes.length>=50) {status.textContent='メモは50件まで置けます。';return;}
+  editNote({id:crypto.randomUUID(),x:index%boardSize,y:Math.floor(index/boardSize),z:level,text:''});
+}
+function saveNotes(next,label) {
+  if(checkingSupport) return;
+  redoHistory.length=0;
+  history.push({cells,selected,batch,level,assembly,notes,label});
+  if(history.length>50) history.shift();
+  notes=next;
+  usePointer();
+  persist();
+  noteDialog.close();
+}
+noteDialog.querySelector('form').onsubmit=event=>{
+  event.preventDefault();
+  const text=noteText.value.trim();
+  if(!text) {noteText.focus();return;}
+  const next=notes.filter(item=>item.id!==draftNote.id);
+  next.push({...draftNote,text});
+  saveNotes(next,'メモの保存');
+};
+get('note-cancel').onclick=()=>noteDialog.close();
+get('note-delete').onclick=()=>saveNotes(notes.filter(item=>item.id!==draftNote.id),'メモの削除');
+get('note').onclick=()=>{
+  const active=tool==='note';
+  usePointer();
+  if(active) return;
+  tool='note';status.textContent='メモを置く位置を選んでください。';render();
+};
+function selectWorkplane(z) {
+  if(!inBoard(z) || levelInput.options[z].disabled) {status.textContent='作業範囲外です。';return;}
+  levelInput.value=z;
+  levelInput.onchange();
+}
+get('workplane').onclick=()=>{
+  const active=tool==='workplane';
+  usePointer();
+  if(active) return;
+  tool='workplane';status.textContent='作業面にするパーツの面を選んでください。';render();
+};
 get('panel').onclick=()=>{
   const panel=document.querySelector('.maker-inspector');
   panel.hidden=!panel.hidden;
   panel.parentElement.classList.toggle('view-only',panel.hidden);
   get('panel').setAttribute('aria-expanded',String(!panel.hidden));
 };
-setupLibrary('design',()=>serializeProject(assembly),data=>{
-  const updated=parseProject(data);
+setupLibrary('design',()=>serializeProject(assembly,notes),data=>{
+  const {cells:updated,notes:loadedNotes}=parseProject(data);
   const target=Math.min(...[...updated.values()].map(p=>p.z??0));
-  activeShape=null; applyLayout(updated,Number.isFinite(target)?target:0,null,new Set(),'設計を開く');
+  const layer=Number.isFinite(target)?target:0;
+  activeShape=null;
+  edit(splitLayers(updated).get(layer) ?? new Map(),null,new Set(),[],updated,'設計を開く',layer,loadedNotes);
 });
 get('save-project').onclick=()=>{
   const link=document.createElement('a');
-  link.href=URL.createObjectURL(new Blob([serializeProject(assembly)],{type:'application/json'}));
+  link.href=URL.createObjectURL(new Blob([serializeProject(assembly,notes)],{type:'application/json'}));
   link.download='Technic-Studio-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
   document.body.append(link);
   link.click();
@@ -1000,17 +1098,25 @@ get('save-project').onclick=()=>{
   setTimeout(()=>URL.revokeObjectURL(link.href),10000);
 };
 get('open-project').onclick=()=>get('project-file').click();
+get('tool-import').onclick=()=>get('open-project').click();
+get('share-project').onclick=async()=>{
+  const file=new File([serializeProject(assembly,notes)],'Technic-Studio.json',{type:'application/json'});
+  if(navigator.canShare?.({files:[file]})) {
+    try { await navigator.share({files:[file]}); }
+    catch(error) { if(error.name!=='AbortError') status.textContent='設計を共有できませんでした。'; }
+  } else get('save-project').click();
+};
 get('project-file').onchange=async event=>{
-  const input=event.target, file=input.files[0], original=assembly;
+  const input=event.target, file=input.files[0], original=assembly, originalNotes=notes;
   input.value='';
   if (!file) return;
   try {
     if (file.size>4*1024*1024) throw Error('Project too large');
-    const next=parseProject(await file.text());
-    if (original!==assembly) { status.textContent='編集中のため、もう一度読み込んでください。'; return; }
+    const {cells:next,notes:loadedNotes}=parseProject(await file.text());
+    if (original!==assembly || originalNotes!==notes) { status.textContent='編集中のため、もう一度読み込んでください。'; return; }
     activeShape=null;
     const layer=splitLayers(next).values().next().value ?? new Map();
-    edit(layer,null,new Set(),[...layer.values()],next);
+    edit(layer,null,new Set(),[...layer.values()],next,null,null,loadedNotes);
   } catch { status.textContent='編集用ファイルを読み込めませんでした。'; }
 };
 
@@ -1115,7 +1221,7 @@ get('rotate-forward').onclick=()=>rotateSelection('x',1,true);
 get('rotate-side').onclick=()=>rotateSelection('y',1,true);
 
 // Keep grid editing available while the 3D renderer starts.
-import('./assembly-view.js?v=14').then(({createView}) => {
+import('./assembly-view.js?v=15').then(({createView}) => {
   const selectFromView=index=>{
     const selecting=!tool && !copying && !activeShape && cells.has(index);
     selectCell(index);
@@ -1124,8 +1230,8 @@ import('./assembly-view.js?v=14').then(({createView}) => {
       if(actions.top<panel.top || actions.top+100>panel.bottom) inspector.scrollTop+=actions.top-panel.top;
     }
   };
-  view = createView(document.querySelector('#maker-view'),selectFromView,movePart,()=>!tool && !activeShape && !copying,footprint,()=>Boolean(activeShape || copying || tool==='mirror' || tool==='paste'),()=>prompts[tool] ? tool : '',()=>start,rotateSelection,{isPartHidden,stackOn,facePlan,alignTo,aligning:()=>tool==='align',resizeBeam,beam:()=>groupOf(cells.get(selected)),adding:()=>Boolean(activeShape && !tool && !copying)});
-  refreshView = () => view.update(cells,selected,batch,start,level,assembly);
+  view = createView(document.querySelector('#maker-view'),selectFromView,movePart,()=>!tool && !activeShape && !copying,footprint,()=>Boolean(activeShape || copying || tool==='mirror' || tool==='paste'),()=>prompts[tool] || tool==='note' || tool==='workplane' ? tool : '',()=>start,rotateSelection,{editNote,selectWorkplane,isPartHidden,stackOn,facePlan,alignTo,aligning:()=>tool==='align',resizeBeam,beam:()=>groupOf(cells.get(selected)),adding:()=>Boolean(activeShape && !tool && !copying)});
+  refreshView = () => view.update(cells,selected,batch,start,level,assembly,notes);
   refreshView();
 }).catch(() => {
   document.querySelector('#maker-view-status').textContent = '3Dビューを開始できませんでした。';

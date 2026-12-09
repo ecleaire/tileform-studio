@@ -6,7 +6,8 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>テクニックパーツ設計 | Tileform Studio Beta</title>
   <meta name="description" content="テクニック用ビームを設計し、1Lパーツを組み立ててSTLで書き出せます。">
-  <link rel="stylesheet" href="./beta/technic.css?v=26">
+  <link rel="icon" type="image/svg+xml" href="./beta/favicon.svg">
+  <link rel="stylesheet" href="./beta/technic.css?v=27">
   <script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script>
 </head>
 <body class="technic-site">
@@ -20,6 +21,14 @@
 <section id="technic-assembly">
   <div class="workspace-heading">
     <h2 class="visually-hidden">テクニックパーツを組み立てる</h2>
+    <div class="edit-icon-bar" role="group" aria-label="編集ツール">
+      <button type="button" id="maker-clipboard-copy" aria-label="コピー" title="コピー" aria-keyshortcuts="Control+C Meta+C"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
+      <button type="button" id="maker-paste" aria-label="貼り付け" title="貼り付け" aria-keyshortcuts="Control+V Meta+V"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5h3a2 2 0 0 1 2 2v13H4V7a2 2 0 0 1 2-2h3"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M8 11h8M8 15h5"/></svg></button>
+      <button type="button" id="maker-copy" aria-label="複製" title="複製" aria-pressed="false" aria-keyshortcuts="Control+D Meta+D"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="11" height="11" rx="2"/><path d="M19 9h1v11H9v-1"/><path d="M10.5 8v5m-2.5-2.5h5"/></svg></button>
+      <button type="button" id="maker-delete" aria-label="削除" title="削除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M9 6V4h6v2m3 0-1 14H7L6 6m4 4v6m4-6v6"/></svg></button>
+      <button type="button" id="maker-undo" aria-label="元に戻す" title="元に戻す" class="history-button" aria-keyshortcuts="Control+Z Meta+Z"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l-5 5 5 5m-5-5h10a5 5 0 0 1 5 5v2"/></svg><span class="visually-hidden">↩</span></button>
+      <button type="button" id="maker-redo" aria-label="やり直す" title="やり直す" class="history-button" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l5 5-5 5m5-5H10a5 5 0 0 0-5 5v2"/></svg><span class="visually-hidden">↪</span></button>
+    </div>
     <div class="workplane-bar">
       <div class="editor-tools" role="group" aria-label="選択モード">
         <button type="button" id="maker-pointer" aria-pressed="true" aria-label="選択・移動" title="選択・移動 (Esc)" aria-keyshortcuts="Escape">
@@ -31,25 +40,44 @@
       </div>
       <label class="level-control">Z <select id="maker-level" aria-label="作業面の高さ"></select></label>
     </div>
-    <div class="edit-command-row">
-      <div class="edit-icon-bar" role="group" aria-label="編集ツール">
-        <button type="button" id="maker-clipboard-copy" aria-label="コピー" title="コピー" aria-keyshortcuts="Control+C Meta+C"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
-        <button type="button" id="maker-paste" aria-label="貼り付け" title="貼り付け" aria-keyshortcuts="Control+V Meta+V"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5h3a2 2 0 0 1 2 2v13H4V7a2 2 0 0 1 2-2h3"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M8 11h8M8 15h5"/></svg></button>
-        <button type="button" id="maker-copy" aria-label="複製" title="複製" aria-pressed="false" aria-keyshortcuts="Control+D Meta+D"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="5" width="11" height="11" rx="2"/><path d="M19 9h1v11H9v-1"/><path d="M10.5 8v5m-2.5-2.5h5"/></svg></button>
-        <button type="button" id="maker-delete" aria-label="削除" title="削除"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h16M9 6V4h6v2m3 0-1 14H7L6 6m4 4v6m4-6v6"/></svg></button>
-        <button type="button" id="maker-undo" aria-label="元に戻す" title="元に戻す" class="history-button" aria-keyshortcuts="Control+Z Meta+Z"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l-5 5 5 5m-5-5h10a5 5 0 0 1 5 5v2"/></svg><span class="visually-hidden">↩</span></button>
-        <button type="button" id="maker-redo" aria-label="やり直す" title="やり直す" class="history-button" aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 6l5 5-5 5m5-5H10a5 5 0 0 0-5 5v2"/></svg><span class="visually-hidden">↪</span></button>
-      </div>
-      <div class="workspace-actions">
-        <button type="button" id="maker-export" aria-label="STLを書き出す" title="STLを書き出す" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg><span>STLを書き出す</span></button>
-      </div>
+    <div class="camera-tools">
+      <button type="button" id="maker-panel" aria-label="編集パネル" title="編集パネル" aria-controls="part-inspector" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M14 5v14m3-9h1m-1 4h1"/></svg><span class="panel-close-label">パーツを隠す</span><span class="panel-open-label">パーツを表示</span></button>
+      <button type="button" id="maker-measure" aria-label="寸法" title="寸法" aria-pressed="false" aria-controls="maker-dimensions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h18v8H3zm4 0v4m5-4v3m5-3v4"/></svg><span>寸法</span></button>
+      <button type="button" id="maker-distance" aria-label="穴中心間距離" title="穴中心間距離" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><path d="M9 12h6"/></svg><span>穴中心間距離</span></button>
+      <button type="button" id="maker-volume" aria-label="作業範囲を表示" title="175 × 175 × 175 mm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 8v8l9 5 9-5V8zm0 10v8M3 8l9 5 9-5"/></svg></button>
+      <button type="button" id="maker-show-parts" aria-label="隠したパーツをすべて表示" title="隠したパーツをすべて表示" aria-keyshortcuts="Control+Shift+H Meta+Shift+H" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17h6m-5 3h4m-4-3v-2c-2-1-3-2.5-3-5a5 5 0 0 1 10 0c0 2.5-1 4-3 5v2M4 10H2m20 0h-2M5 5 3.5 3.5M19 5l1.5-1.5"/></svg>
+      </button>
+      <button type="button" id="maker-note" aria-label="メモを追加" title="メモを追加" aria-pressed="false">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v12h-8l-5 4v-4H4zm4 4h8m-8 4h5"/></svg>
+      </button>
+      <details class="more-tools">
+        <summary aria-label="その他のツール" title="その他のツール">⋯</summary>
+        <div class="more-tools-menu">
+          <button type="button" id="maker-group">グループ化</button>
+          <button type="button" id="maker-ungroup">グループ解除</button>
+          <button type="button" id="maker-tool-align">整列</button>
+          <button type="button" id="maker-tool-mirror">反転して複製</button>
+          <button type="button" id="maker-workplane" aria-pressed="false">作業面を選択</button>
+          <button type="button" id="maker-tool-import">設計を読み込む</button>
+          <button type="button" id="maker-share-project">設計を共有</button>
+        </div>
+      </details>
+      <output id="maker-distance-result" aria-live="polite"></output>
+      <button type="button" id="maker-next-component" hidden>次の未接続部分へ</button>
+      <button type="button" id="maker-end-inspection" hidden>色分けを終了</button>
+    </div>
+    <div class="workspace-actions">
+      <button type="button" id="maker-export" aria-label="STLを書き出す" title="STLを書き出す" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg><span>STLを書き出す</span></button>
     </div>
   </div>
   <div class="assembly-editor">
     <figure class="assembly-view">
-      <figcaption><span id="maker-mode" role="status">移動モード</span></figcaption>
+      <div id="maker-dimensions" hidden><span>全体（幅 × 奥行 × 高さ）</span> <output id="maker-size"></output><br><span>選択パーツ（長さ）</span> <output id="maker-part-length"></output></div>
       <div class="view-stage">
+        <div class="view-mode-label"><span id="maker-mode" role="status">移動モード</span></div>
         <div id="maker-view"></div>
+        <div class="note-layer"></div>
         <div class="beam-grips" hidden><button type="button" aria-label="始端を伸縮">↔</button><button type="button" aria-label="終端を伸縮">↔</button></div>
         <canvas id="touch-loupe" width="104" height="104" aria-hidden="true" hidden></canvas>
         <div class="rotation-tools" hidden>
@@ -81,19 +109,6 @@
           <div class="plan-scroll"><div id="maker-grid" role="group" aria-label="テクニックパーツの配置"></div></div>
         </details>
       </div>
-      <div class="camera-tools">
-        <button type="button" id="maker-panel" aria-controls="part-inspector" aria-expanded="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M14 5v14m3-9h1m-1 4h1"/></svg><span class="panel-close-label">パーツを隠す</span><span class="panel-open-label">パーツを表示</span></button>
-        <button type="button" id="maker-measure" aria-label="寸法" title="寸法" aria-pressed="false" aria-controls="maker-dimensions"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h18v8H3zm4 0v4m5-4v3m5-3v4"/></svg><span>寸法</span></button>
-        <button type="button" id="maker-distance" aria-label="穴中心間距離" title="穴中心間距離" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="19" cy="12" r="2"/><path d="M9 12h6"/></svg><span>穴中心間距離</span></button>
-        <button type="button" id="maker-volume" aria-label="作業範囲を表示" title="175 × 175 × 175 mm"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 3 8v8l9 5 9-5V8zm0 10v8M3 8l9 5 9-5"/></svg></button>
-        <button type="button" id="maker-show-parts" aria-label="隠したパーツをすべて表示" title="隠したパーツをすべて表示" aria-keyshortcuts="Control+Shift+H Meta+Shift+H" disabled>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 17h6m-5 3h4m-4-3v-2c-2-1-3-2.5-3-5a5 5 0 0 1 10 0c0 2.5-1 4-3 5v2M4 10H2m20 0h-2M5 5 3.5 3.5M19 5l1.5-1.5"/></svg>
-        </button>
-        <output id="maker-distance-result" aria-live="polite"></output>
-        <button type="button" id="maker-next-component" hidden>次の未接続部分へ</button>
-        <button type="button" id="maker-end-inspection" hidden>色分けを終了</button>
-      </div>
-      <div id="maker-dimensions" hidden><span>全体（幅 × 奥行 × 高さ）</span> <output id="maker-size"></output><br><span>選択パーツ（長さ）</span> <output id="maker-part-length"></output></div>
       <p role="status" id="maker-view-status"></p>
     </figure>
     <div id="part-inspector" class="tool-controls maker-inspector">
@@ -188,6 +203,17 @@
   </div>
 </section>
 </main>
+<dialog id="note-dialog" aria-labelledby="note-title">
+  <h2 id="note-title">メモ</h2>
+  <form>
+    <textarea id="maker-note-text" aria-label="メモの内容" maxlength="400" rows="4" required autofocus></textarea>
+    <div class="note-dialog-actions">
+      <button type="button" id="maker-note-delete" hidden>メモを削除</button>
+      <button type="button" id="maker-note-cancel">キャンセル</button>
+      <button type="submit">保存</button>
+    </div>
+  </form>
+</dialog>
 <dialog id="reset-beta" aria-labelledby="reset-beta-title" aria-describedby="reset-beta-message">
   <h2 id="reset-beta-title">ベータ版を初期状態に戻しますか？</h2>
   <p id="reset-beta-message">このブラウザのベータ版で編集中の配置、保存した設計、登録した組み合わせ、設定を削除し、最初のL字の配置に戻します。この操作は取り消せません。</p>
@@ -234,13 +260,13 @@
 </dialog>
 <script type="module">
 import {browserSettings} from './settings.js?v=1.9.14-beta.1';
-import {setupLanguage} from './language.js?v=1.9.14-beta.25';
+import {setupLanguage} from './language.js?v=1.9.14-beta.26';
 setupLanguage(() => {}, browserSettings(true));
 const help = document.querySelector('#beta-help');
 const helpButton = document.querySelector('#help-open');
 helpButton.onclick = () => help.showModal();
 help.onclose = () => helpButton.focus();
 </script>
-<script type="module" src="./beta/assembly.js?v=22"></script>
+<script type="module" src="./beta/assembly.js?v=23"></script>
 </body>
 </html>

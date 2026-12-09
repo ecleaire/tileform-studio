@@ -35,10 +35,11 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
   const cubeBasis = new THREE.Matrix4().makeBasis(new THREE.Vector3(1,0,0),new THREE.Vector3(0,0,-1),new THREE.Vector3(0,-1,0));
   const cssAxes = new THREE.Matrix4().makeScale(1,-1,1);
   const cubeRotation = new THREE.Matrix4();
-  let positionHandles=()=>{};
+  let positionHandles=()=>{}, positionNotes=()=>{};
   const draw = () => {
     renderer.render(scene,camera);
     positionHandles();
+    positionNotes();
     cubeRotation.extractRotation(camera.matrixWorldInverse).multiply(cubeBasis).premultiply(cssAxes);
     cube.style.transform = 'matrix3d('+cubeRotation.elements.join(',')+')';
   };
@@ -257,6 +258,11 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
       press.reference=surfaceHit.object.userData; canvas.setPointerCapture(event.pointerId);
       event.stopImmediatePropagation(); return;
     }
+    if(pointTool()==='workplane' && surfaceHit?.object.userData.cell!=null) {
+      const target=surfaceHit.object.userData.level+(surfaceHit.face.normal.z>.85?1:0);
+      press.workplane=target;canvas.setPointerCapture(event.pointerId);
+      event.stopImmediatePropagation();return;
+    }
     const step=addFace(surfaceHit);
     if(step) {
       const [dx,dy,dz]=step;
@@ -321,6 +327,12 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
   });
   function finish(event) {
     loupe.hidden=true;
+    if(press?.workplane!=null && press.id===event.pointerId) {
+      const target=press.workplane,tap=isTap(event);
+      press=null;event.stopImmediatePropagation();
+      if(tap && event.type==='pointerup') editing.selectWorkplane(target);
+      return;
+    }
     if (press?.reference && press.id===event.pointerId) {
       const {cell,level}=press.reference,tap=isTap(event);
       press=null; event.stopImmediatePropagation();
@@ -340,7 +352,7 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
       if (event.type!=='pointerup' || gesture.multitouch || !pointTool()) return;
       if (!gesture.moved) {
         if (gesture.origin!==undefined) selectCell(gesture.origin);
-      } else if (pointTool()!=='distance') {
+      } else if (pointTool()==='range' || pointTool()==='endpoints') {
         const destination=cellAt(pointerPoint(event));
         if (destination===undefined || gesture.origin===undefined) return;
         if (firstPoint()===null) selectCell(gesture.origin);
@@ -433,6 +445,7 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
     if (marquee.visible) { marquee.visible=false; draw(); }
   }
   function previewCell(x,y,gestureStart) {
+    if(pointTool()==='note' || pointTool()==='workplane') return clearPreview();
     const anchor=firstPoint() ?? gestureStart;
     marquee.visible=pointTool()==='range' && anchor!=null;
     if (marquee.visible) {
@@ -666,7 +679,39 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
     mesh.userData = {kind,level,cell,beam,corner};
     model.add(mesh);
   }
-  async function update(cells,selection,group,first,level,assembly) {
+  const noteLayer=host.parentElement.querySelector('.note-layer');
+  let renderedNotes;
+  function updateNotes(notes) {
+    if(renderedNotes===notes) return;
+    renderedNotes=notes;
+    noteLayer.replaceChildren(...notes.map(note=>{
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='note-pin';
+      button.textContent=note.text;
+      button.title=note.text;
+      button.onclick=()=>editing.editNote(note);
+      return button;
+    }));
+  }
+  const notePoint=new THREE.Vector3();
+  positionNotes=()=>{
+    for(const [index,note] of (renderedNotes ?? []).entries()) {
+      const button=noteLayer.children[index];
+      const height=levelHeightsForGuides[note.z] ?? 0;
+      notePoint.set(note.x*PITCH,-note.y*PITCH,height+.3).project(camera);
+      button.hidden=inspection.visible || Math.max(Math.abs(notePoint.x),Math.abs(notePoint.y),Math.abs(notePoint.z))>1;
+      if(button.hidden) continue;
+      const left=(1+notePoint.x)*host.clientWidth/2;
+      const top=(1-notePoint.y)*host.clientHeight/2;
+      const half=button.offsetWidth/2;
+      button.style.left=Math.max(half,Math.min(host.clientWidth-half,left))+'px';
+      button.style.top=top+'px';
+      button.classList.toggle('below',top<45);
+    }
+  };
+  async function update(cells,selection,group,first,level,assembly,notes) {
+    updateNotes(notes);
     clearMarks();
     const offsets=levelHeights(assembly); levelHeightsForGuides=offsets;
     if (activeLevel!==level) {

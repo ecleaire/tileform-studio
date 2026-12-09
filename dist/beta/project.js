@@ -2,8 +2,8 @@ import {boardSize,voxelKey} from './assembly-solid.js?v=8';
 import {presets,boreDiameter} from './technic-assets.js?v=4';
 
 export const directions = [[1,0],[0,1],[-1,0],[0,-1]];
-export function serializeProject(cells) {
-  return JSON.stringify({format:'technic-studio',version:1,pieces:[...cells.values()]},null,2);
+export function serializeProject(cells,notes=[]) {
+  return JSON.stringify({format:'technic-studio',version:1,pieces:[...cells.values()],...(notes.length?{notes}:{})},null,2);
 }
 
 export function parseProject(text) {
@@ -40,6 +40,10 @@ export function parseProject(text) {
       if(!p.pose || !Number.isFinite(p.profileDepth) || p.profileDepth<2 || p.profileDepth>12) invalid();
       piece.profileDepth=p.profileDepth;
     }
+    if(p.group!==undefined) {
+      if(typeof p.group!=='string' || !p.group || p.group.length>128) invalid();
+      piece.group=p.group;
+    }
     if (p.axis!==undefined) {
       if (!p.beam || p.bore!=='horizontal' || !['x','y'].includes(p.axis)) invalid();
       piece.axis=p.axis;
@@ -58,8 +62,22 @@ export function parseProject(text) {
     group.sort((a,b)=>a.offset-b.offset);
     const first=group[0], [dx,dy]=directions[first.direction];
     if (group.length<2 || group.some((p,i)=>p.z!==first.z || p.offset!==i || p.x!==first.x+i*dx || p.y!==first.y+i*dy ||
-      p.direction!==first.direction || p.axis!==first.axis || p.diameter!==first.diameter || p.thickness!==first.thickness ||
+      p.direction!==first.direction || p.group!==first.group || p.axis!==first.axis || p.diameter!==first.diameter || p.thickness!==first.thickness ||
       p.shape!==(i===0 || i===group.length-1?'two-rounded':'square'))) invalid();
   }
-  return cells;
+  return {cells,notes:parseNotes(doc.notes)};
+}
+
+
+export function parseNotes(notes=[]) {
+  if(!Array.isArray(notes) || notes.length>50) throw Error('Invalid notes');
+  const ids=new Set();
+  return notes.map(note=>{
+    if(!note || typeof note.id!=='string' || !note.id || note.id.length>80 || ids.has(note.id) ||
+      ![note.x,note.y,note.z].every(n=>Number.isInteger(n)&&n>=0&&n<boardSize) ||
+      typeof note.text!=='string' || !note.text.trim() || note.text.length>400) throw Error('Invalid note');
+    const {id,x,y,z,text}=note;
+    ids.add(id);
+    return {id,x,y,z,text};
+  });
 }

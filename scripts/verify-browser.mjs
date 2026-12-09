@@ -19,7 +19,7 @@ const dir=mkdtempSync(join(tmpdir(),'tileform-browser-'));
 // Serve long-lived legacy model responses first, then navigate the same browser to
 // the current app. Its model requests must escape the warmed HTTP cache.
 const version=JSON.parse(readFileSync('package.json','utf8')).version;
-const assetRequests=[],root=resolve('dist'),mime={'.html':'text/html','.xml':'application/xml','.js':'text/javascript','.css':'text/css','.stl':'application/octet-stream','.wasm':'application/wasm'};
+const assetRequests=[],root=resolve('dist'),mime={'.html':'text/html','.xml':'application/xml','.svg':'image/svg+xml','.js':'text/javascript','.css':'text/css','.stl':'application/octet-stream','.wasm':'application/wasm'};
 const server=createHttpServer((req,res)=>{
  const url=new URL(req.url,'http://localhost');
  if(url.pathname==='/warmup.html'){res.writeHead(200,{'Content-Type':'text/html'});res.end('<!doctype html><title>Cache warmup</title>');return;}
@@ -59,7 +59,7 @@ try{
     },'published beta for '+version,180000);
     const {modelFile,presets}=await import('../dist/beta/technic-assets.js');
     const technicModels=[...presets].flatMap(shape=>['vertical','horizontal'].map(bore=>'beta/assets/'+modelFile({shape,bore})));
-    for(const file of [...technicModels,'index.html','beta/assembly-view.js','beta/rotation-handles.js','beta/technic.css','beta/technic-assets.js','beta/assembly.js','beta/project.js','beta/assembly-solid.js','beta/assets/MetaFillet.stl','typography.css','guide.html','en.html','guide.css','sitemap.xml','changelog.html','changelog.css','history-dialog.js','history-dialog.css','formats.js','app.js','core.js','settings.js','split.js','split-panel.js','split-preview.js','language.js','export-worker.js','solid.js','style.css','assets/corner.stl','assets/edge.stl','assets/center.stl','assets/v2/corner.stl','assets/v2/edge.stl','assets/v2/center.stl','assets/v3/corner.stl','assets/v3/edge.stl','assets/v3/center.stl','vendor/manifold.wasm']){
+    for(const file of [...technicModels,'index.html','beta/assembly-view.js','beta/rotation-handles.js','beta/technic.css','beta/favicon.svg','beta/technic-assets.js','beta/assembly.js','beta/project.js','beta/assembly-solid.js','beta/assets/MetaFillet.stl','typography.css','guide.html','en.html','guide.css','sitemap.xml','changelog.html','changelog.css','history-dialog.js','history-dialog.css','formats.js','app.js','core.js','settings.js','split.js','split-panel.js','split-preview.js','language.js','export-worker.js','solid.js','style.css','assets/corner.stl','assets/edge.stl','assets/center.stl','assets/v2/corner.stl','assets/v2/edge.stl','assets/v2/center.stl','assets/v3/corner.stl','assets/v3/edge.stl','assets/v3/center.stl','vendor/manifold.wasm']){
       const response=await fetch(origin+'/'+file+'?v='+version,{signal:AbortSignal.timeout(15000),cache:'no-store'});
       assert.equal(response.status,200,'published '+file);
       const digest=buffer=>createHash('sha256').update(buffer).digest('hex');
@@ -548,6 +548,11 @@ try{
   assert.equal(await evaluate("document.querySelector('#normal-link').textContent"),'通常版に戻る');
   assert.equal(await evaluate("document.querySelector('#split-panel,#canvas-wrap,#rows,#export')===null"),true);
   assert.equal(await evaluate("!document.querySelector('.plan-view').open && !document.querySelector('.layout-options').open"),true);
+  assert.equal(await evaluate(`(async()=>{
+    const icon=document.querySelector('link[rel=icon]');
+    const response=await fetch(icon.href);
+    return response.ok && response.headers.get('content-type').includes('image/svg+xml');
+  })()`),true,'beta tab icon is served as SVG');
   const screens=[[568,320],[360,640],[1024,1366],[320,568],[393,740],[390,780],[390,844],[667,375],[844,390],[768,1024],[820,1180],[1024,768],[1366,1024],[1920,1080],[1280,844]];
   for (const [width,height] of screens) {
     const touch=width<=1024 || height===1024;
@@ -568,14 +573,19 @@ try{
         return left>=0 && right<=innerWidth && width>=40 && height>=40 && bottom<=view.top+1 &&
           button.contains(document.elementFromPoint((left+right)/2,(top+bottom)/2));
       });
-      return {editButtonsFit,stacked:panel.top>=view.bottom-1, stable, width:document.documentElement.scrollWidth,
+      const editBarRect=rect('.edit-icon-bar'), mode=rect('.editor-tools'), cameraTools=rect('.camera-tools');
+      const toolbarPositions=editBarRect.left<8 && editBarRect.top<=mode.top+1 &&
+        cameraTools.bottom<=view.top+1 &&
+        rect('.more-tools summary').right<=cameraTools.right &&
+        rect('#maker-show-parts').left>=cameraTools.left;
+      return {toolbarPositions,editButtonsFit,stacked:panel.top>=view.bottom-1, stable, width:document.documentElement.scrollWidth,
         edgeToEdge:editor.left===0 && editor.right===document.documentElement.clientWidth &&
-          getComputedStyle(document.querySelector('.assembly-view figcaption')).borderTopWidth==='0px',
+          getComputedStyle(document.querySelector('.view-mode-label')).borderTopWidth==='0px',
         usable:view.width>=220 && view.height>=115 && panel.height>=85 && panel.bottom<=innerHeight+1,
         navFits:nav.bottom<=view.bottom+1 && nav.right<=view.right+1,
         toolbar:rect('#maker-export').right<=innerWidth+1 && rect('#maker-undo').left>=0};
     })()`);
-    assert.deepEqual(layout,{editButtonsFit:true,stacked:width<height && width<=900,stable:true,width,edgeToEdge:true,usable:true,navFits:true,toolbar:true},'editor layout '+width+'×'+height);
+    assert.deepEqual(layout,{toolbarPositions:true,editButtonsFit:true,stacked:width<height && width<=900,stable:true,width,edgeToEdge:true,usable:true,navFits:true,toolbar:true},'editor layout '+width+'×'+height);
   }
   assert.deepEqual(await evaluate("[...document.querySelectorAll('.edit-icon-bar button')].map(button=>button.getAttribute('aria-label'))"),
     ['コピー','貼り付け','複製','削除','元に戻す','やり直す']);
@@ -1230,6 +1240,16 @@ try{
   assert.equal(await evaluate("document.querySelector('#maker-show-parts').disabled"),true);
   await click('[name=maker-shape][value=square]');
   await poll(()=>evaluate(sceneObject('connection-faces')+".visible"),'shown part accepts placement again');
+  await click('.more-tools summary');
+  await click('#maker-workplane');
+  const workplanePoint=await screenPoint(67,-61,7.8);
+  for(const type of ['mousePressed','mouseReleased']) {
+    await send('Input.dispatchMouseEvent',{type,button:'left',clickCount:1,...workplanePoint});
+  }
+  assert.equal(await evaluate("document.querySelector('#maker-level').value"),'1');
+  await setField('maker-level','0','change');
+  await click('[name=maker-shape][value=square]');
+  await poll(()=>evaluate(sceneObject('connection-faces')+".visible"),'ready to place after using the workplane picker');
   const rim=await screenPoint(67,-61,7.8);
   const mouse=(type,point)=>send('Input.dispatchMouseEvent',{type,button:'left',buttons:type==='mouseReleased'?0:1,clickCount:1,...point});
   await mouse('mousePressed',rim); await mouse('mouseReleased',rim);
@@ -1339,6 +1359,43 @@ try{
     return radii.map(r=>Number((r*2).toFixed(2)));
   })()`);
   assert.deepEqual(diameters,[5,4.9]);
+  await click('#maker-pointer');
+  await click('#maker-iso');
+  await click('#maker-note');
+  await click('#maker-top');
+  const notePoint=await screenPoint(80,-80);
+  await mouse('mousePressed',notePoint); await mouse('mouseReleased',notePoint);
+  await poll(()=>evaluate("document.querySelector('#note-dialog').open"),'note placement dialog');
+  await setField('maker-note-text','穴の位置を確認');
+  await click('#note-dialog button[type=submit]');
+  assert.equal(await evaluate("document.querySelector('.note-pin').textContent"),'穴の位置を確認');
+  await click('.note-pin');
+  await setField('maker-note-text','穴の位置を修正');
+  await click('#note-dialog button[type=submit]');
+  await click('#maker-undo');
+  assert.equal(await evaluate("document.querySelector('.note-pin').textContent"),'穴の位置を確認');
+  await click('#maker-save-project');
+  const annotatedDesign=await evaluate('window.__projectFile.text()');
+  assert.equal(JSON.parse(annotatedDesign).notes[0].text,'穴の位置を確認');
+  await click('.note-pin');
+  await click('#maker-note-delete');
+  assert.equal(await evaluate("document.querySelectorAll('.note-pin').length"),0);
+  await importFile(annotatedDesign);
+  await poll(()=>evaluate("document.querySelector('.note-pin')?.textContent==='穴の位置を確認'"),'note imported with design');
+
+  await click('#maker-range');
+  await chooseCell(12,11);await chooseCell(16,11);
+  await click('.more-tools summary');
+  await click('#maker-group');
+  const grouped=(await savedParts()).filter(p=>p.y===11&&p.x>=12);
+  assert.equal(grouped.length,3);
+  assert.ok(grouped[0].group && grouped.every(p=>p.group===grouped[0].group));
+  await chooseCell(8,8);
+  await chooseCell(14,11);
+  assert.equal(await evaluate("document.querySelector('#maker-selection-name').textContent"),'3個を選択');
+  await click('.more-tools summary');
+  await click('#maker-ungroup');
+  assert.ok((await savedParts()).filter(p=>p.y===11&&p.x>=12).every(p=>!p.group));
   const libraryTime=await evaluate('performance.timeOrigin');
   await send('Page.reload');await poll(()=>evaluate(`performance.timeOrigin!==${libraryTime} && (${betaReady})`),'reopen saved libraries');
   await poll(()=>evaluate("document.querySelector('#maker-template-list').selectedOptions[0]?.text==='Bracket' && document.querySelector('#maker-design-list').selectedOptions[0]?.text==='Fixture'"),'named assets survive reload');
