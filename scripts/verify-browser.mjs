@@ -1229,6 +1229,18 @@ try{
   await send('Page.reload');await poll(()=>evaluate(`performance.timeOrigin!==${libraryTime} && (${betaReady})`),'reopen saved libraries');
   await poll(()=>evaluate("document.querySelector('#maker-template-list').selectedOptions[0]?.text==='Bracket' && document.querySelector('#maker-design-list').selectedOptions[0]?.text==='Fixture'"),'named assets survive reload');
   assert.deepEqual(await savedParts(),libraryDesign);
+  await click('.layout-options summary');
+  await click('#maker-reset');
+  assert.ok(await evaluate("document.querySelector('#reset-beta').matches(':modal')"));
+  await click('#reset-beta button[type=submit]');
+  assert.deepEqual(await savedParts(),libraryDesign);
+  await click('#maker-reset');
+  const beforeReset=await evaluate('performance.timeOrigin');
+  await click('#reset-beta-confirm');
+  await poll(()=>evaluate(`performance.timeOrigin!==${beforeReset} && (${betaReady})`),'reset beta');
+  assert.equal(await evaluate("Object.keys(localStorage).filter(k=>k.startsWith('tileform.beta.')).length"),0);
+  assert.equal(await evaluate("document.querySelectorAll('.maker-cell .maker-piece:not([hidden])').length"),4);
+  assert.equal(await evaluate("document.querySelector('#maker-level').value==='0' && document.querySelector('#maker-undo').disabled && !document.querySelector('#maker-design-list').length && !document.querySelector('#maker-template-list').length"),true);
   await click('#normal-link');
   await poll(()=>evaluate("Boolean(document.querySelector('#beta-link')) && !document.querySelector('#export')?.disabled"),'standard app from beta');
   await poll(async()=>(await counts()).length>0,'standard split list restored after navigation');

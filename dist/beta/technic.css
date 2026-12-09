@@ -289,7 +289,7 @@ button:disabled { opacity: .5; cursor: default; }
 #technic-assembly { padding: 0; border: 0; border-radius: 0; overflow: hidden; }
 .workspace-heading, .workspace-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .workspace-heading { justify-content: space-between; gap: 0 4px; padding: 0 4px; }
-.workspace-actions button, #maker-clear {
+.workspace-actions button, #maker-clear, #maker-reset {
   min-height: 40px;
   padding: 6px 12px;
   border: 1px solid var(--line);
@@ -342,7 +342,7 @@ button:disabled { opacity: .5; cursor: default; }
 #beam-advanced .beam-fields { grid-template-columns: repeat(2,minmax(0,1fr)); margin-top: 6px; }
 
 
-#beta-help, #export-review {
+#beta-help, #export-review, #reset-beta {
   box-sizing: border-box;
   width: min(30rem, 92vw);
   max-height: 85vh;
@@ -352,11 +352,11 @@ button:disabled { opacity: .5; cursor: default; }
   border-radius: 10px;
   color: var(--ink);
 }
-:is(#beta-help,#export-review)::backdrop { background: rgb(20 30 50 / 50%); }
+:is(#beta-help,#export-review,#reset-beta)::backdrop { background: rgb(20 30 50 / 50%); }
 #beta-help h2, #beta-help p { margin: 0; }
 #beta-help h3 { margin: 16px 0 4px; }
 #beta-help form { margin-top: 18px; text-align: right; }
-:is(#beta-help,#export-review) button { padding: 6px 14px; }
+:is(#beta-help,#export-review,#reset-beta) button { padding: 6px 14px; }
 
 .maker-cell[aria-pressed="true"] .maker-piece { --piece: #247cdd; }
 
@@ -497,3 +497,6 @@ button:disabled { opacity: .5; cursor: default; }
   .workspace-actions #maker-undo:not(:disabled) { display:inline-flex; align-items:center; gap:4px; width:auto; padding-inline:8px; }
   #maker-undo:not(:disabled)::after { content:attr(aria-description); font-size:12px; }
 }
+
+#reset-beta-confirm { background: #932f30; color: white; }
+#maker-reset { color: #862c2d; }

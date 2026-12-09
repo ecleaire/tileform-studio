@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>テクニックパーツ設計 | Tileform Studio Beta</title>
   <meta name="description" content="テクニック用ビームを設計し、1Lパーツを組み立ててSTLで書き出せます。">
-  <link rel="stylesheet" href="./beta/technic.css?v=19">
+  <link rel="stylesheet" href="./beta/technic.css?v=20">
   <script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script>
 </head>
 <body class="technic-site">
@@ -148,17 +148,26 @@
       <details class="fit-options"><summary>穴のはめ合いテスト</summary>
         <button type="button" id="maker-calibration">穴径テストピースSTL</button>
       </details>
-      <details class="layout-options"><summary>配置例・全消去</summary>
+      <details class="layout-options"><summary>配置例・リセット</summary>
         <div class="maker-actions">
           <button type="button" id="maker-l">L字の例</button>
           <button type="button" id="maker-line">直線の例</button>
         </div>
         <button type="button" id="maker-clear">全消去</button>
+        <button type="button" id="maker-reset" aria-haspopup="dialog" aria-controls="reset-beta">すべてリセット</button>
       </details>
     </div>
   </div>
 </section>
 </main>
+<dialog id="reset-beta" aria-labelledby="reset-beta-title" aria-describedby="reset-beta-message">
+  <h2 id="reset-beta-title">ベータ版を初期状態に戻しますか？</h2>
+  <p id="reset-beta-message">このブラウザのベータ版で編集中の配置、保存した設計、登録した組み合わせ、設定を削除し、最初のL字の配置に戻します。この操作は取り消せません。</p>
+  <form method="dialog">
+    <button type="submit" autofocus>キャンセル</button>
+    <button type="button" id="reset-beta-confirm">すべてリセット</button>
+  </form>
+</dialog>
 <dialog id="export-review" aria-labelledby="export-review-title">
   <h2 id="export-review-title">未接続パーツの出力確認</h2>
   <p><span>分かれている立体の数</span> <strong id="export-component-count"></strong></p>
@@ -196,13 +205,13 @@
 </dialog>
 <script type="module">
 import {browserSettings} from './settings.js?v=1.9.14-beta.1';
-import {setupLanguage} from './language.js?v=1.9.14-beta.19';
+import {setupLanguage} from './language.js?v=1.9.14-beta.20';
 setupLanguage(() => {}, browserSettings(true));
 const help = document.querySelector('#beta-help');
 const helpButton = document.querySelector('#help-open');
 helpButton.onclick = () => help.showModal();
 help.onclose = () => helpButton.focus();
 </script>
-<script type="module" src="./beta/assembly.js?v=18"></script>
+<script type="module" src="./beta/assembly.js?v=19"></script>
 </body>
 </html>

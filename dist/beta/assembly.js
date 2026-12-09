@@ -770,6 +770,21 @@ get('delete').onclick = () => {
 get('l').onclick = () => edit(fromPieces(example),null);
 get('line').onclick = () => edit(fromPieces(line),null);
 get('clear').onclick = () => edit(new Map(),null,new Set(),[],new Map(),'全消去');
+const resetDialog=document.querySelector('#reset-beta');
+get('reset').onclick=()=>resetDialog.showModal();
+document.querySelector('#reset-beta-confirm').onclick=()=>{
+  try {
+    // GitHub Pages projects share an origin. Only this beta owns these keys.
+    const names=Object.keys(localStorage).filter(name=>name.startsWith('tileform.beta.'));
+    for(const name of names) localStorage.removeItem(name);
+  } catch {
+    resetDialog.close();
+    status.textContent='保存データを削除できませんでした。';
+    return;
+  }
+  editRevision++;
+  location.reload();
+};
 function restoreEdit(from,to) {
   if (!from.length) return;
   editRevision++; checkingSupport=false;
