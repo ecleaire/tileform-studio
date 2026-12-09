@@ -554,6 +554,16 @@ try{
     return response.ok && response.headers.get('content-type').includes('image/svg+xml');
   })()`),true,'beta tab icon is served as SVG');
   assert.equal(await evaluate("document.querySelector('#beta-version').textContent"),'v'+version);
+  assert.equal(await evaluate("document.querySelector('#maker-open-project').getAttribute('aria-label')"),'インポート');
+  assert.equal(await evaluate("document.querySelector('#maker-export-menu').getAttribute('aria-label')"),'エクスポート');
+  assert.equal(await evaluate(`(()=>{
+    const file=document.querySelector('#maker-project-file');
+    let opened=false;
+    file.click=()=>{opened=true;};
+    document.querySelector('#maker-open-project').click();
+    delete file.click;
+    return opened && file.accept.includes('.json');
+  })()`),true,'Import opens the editable project chooser');
   const screens=[[568,320],[360,640],[1024,1366],[320,568],[393,740],[390,780],[390,844],[667,375],[844,390],[768,1024],[820,1180],[1024,768],[1366,1024],[1920,1080],[1280,844]];
   for (const [width,height] of screens) {
     const touch=width<=1024 || height===1024;
@@ -570,7 +580,7 @@ try{
       const editor=rect('#technic-assembly');
       const versionLabel=rect('#beta-version');
       const versionFits=versionLabel.width>0 && versionLabel.right<=innerWidth;
-      const editBar=[...document.querySelectorAll('.editor-tools button,.edit-icon-bar button,#maker-export')];
+      const editBar=[...document.querySelectorAll('.editor-tools button,.edit-icon-bar button,#maker-open-project,#maker-export-menu')];
       const editButtonsFit=editBar.every(button=>{
         const {left,right,top,bottom,width,height}=button.getBoundingClientRect();
         return left>=0 && right<=innerWidth && width>=40 && height>=40 && bottom<=view.top+1 &&
@@ -586,7 +596,7 @@ try{
           getComputedStyle(document.querySelector('.view-mode-label')).borderTopWidth==='0px',
         usable:view.width>=220 && view.height>=115 && panel.height>=85 && panel.bottom<=innerHeight+1,
         navFits:nav.bottom<=view.bottom+1 && nav.right<=view.right+1,
-        toolbar:rect('#maker-export').right<=innerWidth+1 && rect('#maker-undo').left>=0};
+        toolbar:rect('#maker-export-menu').right<=innerWidth+1 && rect('#maker-undo').left>=0};
     })()`);
     assert.deepEqual(layout,{versionFits:true,toolbarPositions:true,editButtonsFit:true,stacked:width<height && width<=900,stable:true,width,edgeToEdge:true,usable:true,navFits:true,toolbar:true},'editor layout '+width+'×'+height);
   }
@@ -866,6 +876,8 @@ try{
   await historyKey(true);
   assert.equal(await otherBeamPresent(),true);
   await click('#maker-undo');
+  await click('#maker-export-menu');
+  assert.ok(await evaluate("document.querySelector('#maker-export').checkVisibility()"));
   await click('#maker-export');
   await poll(()=>evaluate(`window.__lastFilename==='Tileform_Technic_Assembly_v${version}.stl' && Boolean(window.__lastExport)`),'integrated beam export');
   const exportedMesh = () => evaluate(`(async()=>{
@@ -916,6 +928,8 @@ try{
   await setField('maker-selected-axis','y','change');
   await poll(async()=>await actualBore(true,false)===4.9,'horizontal 4.9 mm bore in live preview');
   await evaluate('window.__lastExport=null');
+  await click('#maker-export-menu');
+  assert.ok(await evaluate("document.querySelector('#maker-export').checkVisibility()"));
   await click('#maker-export');
   await poll(()=>evaluate('Boolean(window.__lastExport)'),'side-facing beam export');
   assert.equal(await actualBore(true,true),4.9);
@@ -923,6 +937,8 @@ try{
   await setField('maker-selected-axis','x','change');
   await poll(async()=>await actualBore('x',false)===4.9,'X-axis bore in live preview');
   await evaluate('window.__lastExport=null');
+  await click('#maker-export-menu');
+  assert.ok(await evaluate("document.querySelector('#maker-export').checkVisibility()"));
   await click('#maker-export');
   await poll(()=>evaluate('Boolean(window.__lastExport)'),'longitudinal beam exports as one solid');
   assert.equal(await actualBore('x',true),4.9);
@@ -969,6 +985,8 @@ try{
   assert.equal(await evaluate("document.querySelector('[data-cell=\"222\"] .maker-piece').style.transform"),'rotate(90deg)');
   await click('#maker-undo');
   await click('#maker-undo');
+  await click('#maker-export-menu');
+  assert.ok(await evaluate("document.querySelector('#maker-export').checkVisibility()"));
   await click('#maker-export');
   await poll(()=>evaluate(`window.__lastFilename==='Tileform_Technic_Assembly_v${version}.stl'`),'assembled part STL');
   assert.deepEqual(await exportedMesh(),{dimensions:[23.8,15.8,7.8],closed:true,euler:2-2*4});
@@ -988,6 +1006,8 @@ try{
   })()`);
   assert.equal(exportedFillet,true,'STL covers the inside fillet beyond the adjoining part edges');
   await click('[data-cell="0"]');
+  await click('#maker-export-menu');
+  assert.ok(await evaluate("document.querySelector('#maker-export').checkVisibility()"));
   await click('#maker-export');
   const reviewOpen = () => evaluate("document.querySelector('#export-review').open");
   await poll(reviewOpen,'first disconnected export confirmation');
@@ -997,6 +1017,8 @@ try{
   assert.equal(await evaluate("window.__tileformScenes.find(s=>s.getObjectByName('technic-assembly')).getObjectByName('disconnected-components').children.length"),2);
   await click('#maker-end-inspection');
   await evaluate("window.__lastFilename=null");
+  await click('#maker-export-menu');
+  assert.ok(await evaluate("document.querySelector('#maker-export').checkVisibility()"));
   await click('#maker-export');
   await poll(reviewOpen,'repeat disconnected export');
   await click('#review-next');
@@ -1004,6 +1026,8 @@ try{
   await click('#export-review form button');
   await poll(()=>evaluate("!document.querySelector('#maker-export').disabled"),'second confirmation cancelled');
   assert.equal(await evaluate("window.__lastFilename"),null);
+  await click('#maker-export-menu');
+  assert.ok(await evaluate("document.querySelector('#maker-export').checkVisibility()"));
   await click('#maker-export');
   await poll(reviewOpen,'disconnected export retry');
   await click('#review-next');
@@ -1076,6 +1100,8 @@ try{
     return original.size===mirror.size && [...original].every(key=>mirror.has(key));
   })()`);
   assert.ok(sameReflectedProfile,'horizontal one-rounded part retains its mirrored bore axis and rounded corner');
+  await click('#maker-export-menu');
+  assert.ok(await evaluate("document.querySelector('#maker-save-project').checkVisibility()"));
   await click('#maker-save-project');
   const projectText=await evaluate('window.__projectFile.text()');
   assert.deepEqual(JSON.parse(projectText).pieces,complete);
@@ -1105,6 +1131,8 @@ try{
   await chooseCell(2,2);
   await click('#maker-delete');
   await evaluate('window.__lastExport=null');
+  await click('#maker-export-menu');
+  assert.ok(await evaluate("document.querySelector('#maker-export').checkVisibility()"));
   await click('#maker-export');
   await poll(()=>evaluate('Boolean(window.__lastExport)'),'mirrored horizontal part STL');
   const mirroredDiameter=await evaluate(`(async()=>{
@@ -1164,6 +1192,8 @@ try{
   await click('#maker-undo');
   await click('#maker-undo');
   assert.deepEqual(await savedParts(),stacked,'both queued rotations have independent undo steps');
+  await click('#maker-export-menu');
+  assert.ok(await evaluate("document.querySelector('#maker-export').checkVisibility()"));
   await click('#maker-export');
   await poll(()=>evaluate('Boolean(window.__lastExport)'),'supported stack exported without disconnected warning');
   const stackMesh=await exportedMesh();
@@ -1177,6 +1207,8 @@ try{
   await shortcut('d');
   await chooseCell(6,4);
   await poll(async()=>(await savedParts()).length===3,'Ctrl+D duplicate');
+  await click('#maker-export-menu');
+  assert.ok(await evaluate("document.querySelector('#maker-save-project').checkVisibility()"));
   await click('#maker-save-project');
   const stackedProject=await evaluate('window.__projectFile.text()');
   await click('#maker-clear');
@@ -1236,6 +1268,8 @@ try{
   assert.ok(await evaluate("document.querySelector('[data-cell=\"176\"]').classList.contains('part-hidden')"));
   assert.deepEqual(await savedParts(),layoutBeforeHide);
   await evaluate('window.__lastExport=null');
+  await click('#maker-export-menu');
+  assert.ok(await evaluate("document.querySelector('#maker-export').checkVisibility()"));
   await click('#maker-export');
   await poll(()=>evaluate('Boolean(window.__lastExport)'),'hidden part remains in STL');
   assert.deepEqual((await exportedMesh()).dimensions,[7.8,7.8,7.8]);
@@ -1275,6 +1309,8 @@ try{
   await poll(async()=>(await savedParts()).filter(p=>p.z).length===3,'beam stood upright');
   assert.ok((await savedParts()).every(p=>p.x===8 && p.y===8 && p.bore==='horizontal'));
   await evaluate('window.__lastExport=null');
+  await click('#maker-export-menu');
+  assert.ok(await evaluate("document.querySelector('#maker-export').checkVisibility()"));
   await click('#maker-export');
   await poll(()=>evaluate('Boolean(window.__lastExport)'),'one connected upright beam');
   const pillar=await exportedMesh();
@@ -1343,6 +1379,8 @@ try{
   await poll(()=>evaluate("document.querySelector('#maker-design-list').selectedOptions[0]?.text==='Fixture'"),'design saved');
   await click('#maker-clear');await click('#maker-design-open');
   assert.deepEqual(await savedParts(),libraryDesign);
+  await click('#maker-export-menu');
+  assert.ok(await evaluate("document.querySelector('#maker-export').checkVisibility()"));
   await click('#maker-export');
   await poll(()=>evaluate("document.querySelector('#export-review').open"),'review separated parts');
   await click('#review-inspect');await click('#maker-next-component');
@@ -1377,6 +1415,8 @@ try{
   await click('#note-dialog button[type=submit]');
   await click('#maker-undo');
   assert.equal(await evaluate("document.querySelector('.note-pin').textContent"),'穴の位置を確認');
+  await click('#maker-export-menu');
+  assert.ok(await evaluate("document.querySelector('#maker-save-project').checkVisibility()"));
   await click('#maker-save-project');
   const annotatedDesign=await evaluate('window.__projectFile.text()');
   assert.equal(JSON.parse(annotatedDesign).notes[0].text,'穴の位置を確認');

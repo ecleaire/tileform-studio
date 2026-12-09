@@ -1020,11 +1020,25 @@ setupLibrary('template',()=>{
 });
 const noteDialog=document.querySelector('#note-dialog'), noteText=get('note-text');
 const toolMenu=document.querySelector('.more-tools');
+const exportMenu=document.querySelector('.export-options');
+function closeExportMenu() {
+  if(!exportMenu.open) return;
+  const hadFocus=exportMenu.contains(document.activeElement);
+  exportMenu.open=false;
+  if(hadFocus) get('export-menu').focus();
+}
+exportMenu.addEventListener('keydown',event=>{
+  if(event.key!=='Escape' || !exportMenu.open) return;
+  event.preventDefault();
+  event.stopPropagation();
+  closeExportMenu();
+});
 toolMenu.addEventListener('click',event=>{
   if(event.target.closest('button:not(:disabled)')) toolMenu.open=false;
 });
 document.addEventListener('pointerdown',event=>{
   if(toolMenu.open && !toolMenu.contains(event.target)) toolMenu.open=false;
+  if(exportMenu.open && !exportMenu.contains(event.target)) exportMenu.open=false;
 });
 let draftNote;
 function editNote(note) {
@@ -1089,6 +1103,7 @@ setupLibrary('design',()=>serializeProject(assembly,notes),data=>{
   edit(splitLayers(updated).get(layer) ?? new Map(),null,new Set(),[],updated,'設計を開く',layer,loadedNotes);
 });
 get('save-project').onclick=()=>{
+  closeExportMenu();
   const link=document.createElement('a');
   link.href=URL.createObjectURL(new Blob([serializeProject(assembly,notes)],{type:'application/json'}));
   link.download='Technic-Studio-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
@@ -1098,7 +1113,6 @@ get('save-project').onclick=()=>{
   setTimeout(()=>URL.revokeObjectURL(link.href),10000);
 };
 get('open-project').onclick=()=>get('project-file').click();
-get('tool-import').onclick=()=>get('open-project').click();
 get('share-project').onclick=async()=>{
   const file=new File([serializeProject(assembly,notes)],'Technic-Studio.json',{type:'application/json'});
   if(navigator.canShare?.({files:[file]})) {
@@ -1169,6 +1183,7 @@ get('calibration').onclick=async()=>{
   finally {button.disabled=false;}
 };
 download.onclick = async () => {
+  closeExportMenu();
   const layout=assembly;
   exporting = download.disabled = true;
   status.textContent = '組み立てた形状を計算中…';

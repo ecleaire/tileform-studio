@@ -159,6 +159,8 @@ const english = {
   "L字の例": "L-shaped example",
   "直線の例": "Straight example",
   "全消去": "Clear all",
+  "インポート": "Import", "エクスポート": "Export",
+  "印刷用 STL": "Print-ready STL", "編集用 JSON": "Editable JSON", "端末に保存した設計": "Designs saved on this device",
   "STLを書き出す": "Export STL", "選択中のパーツ": "Selected part", "配置例・全消去": "Examples and reset",
   "移動先の空きマスを選んでください。": "Select an empty cell to move the part.",
   "組み立てた形状を計算中…": "Generating the assembled part…",

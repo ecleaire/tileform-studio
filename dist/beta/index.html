@@ -7,7 +7,7 @@
   <title>テクニックパーツ設計 | Tileform Studio Beta</title>
   <meta name="description" content="テクニック用ビームを設計し、1Lパーツを組み立ててSTLで書き出せます。">
   <link rel="icon" type="image/svg+xml" href="./beta/favicon.svg">
-  <link rel="stylesheet" href="./beta/technic.css?v=28">
+  <link rel="stylesheet" href="./beta/technic.css?v=29">
   <script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script>
 </head>
 <body class="technic-site">
@@ -59,7 +59,6 @@
           <button type="button" id="maker-tool-align">整列</button>
           <button type="button" id="maker-tool-mirror">反転して複製</button>
           <button type="button" id="maker-workplane" aria-pressed="false">作業面を選択</button>
-          <button type="button" id="maker-tool-import">設計を読み込む</button>
           <button type="button" id="maker-share-project">設計を共有</button>
         </div>
       </details>
@@ -68,7 +67,19 @@
       <button type="button" id="maker-end-inspection" hidden>色分けを終了</button>
     </div>
     <div class="workspace-actions">
-      <button type="button" id="maker-export" aria-label="STLを書き出す" title="STLを書き出す" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg><span>STLを書き出す</span></button>
+      <button type="button" id="maker-open-project" aria-label="インポート" title="インポート">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m-4 4 4-4 4 4M5 16v4h14v-4"/></svg><span>インポート</span>
+      </button>
+      <input type="file" id="maker-project-file" accept=".json,application/json" hidden>
+      <details class="export-options">
+        <summary id="maker-export-menu" aria-label="エクスポート" title="エクスポート">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg><span>エクスポート</span>
+        </summary>
+        <div class="export-formats">
+          <button type="button" id="maker-export" disabled>印刷用 STL</button>
+          <button type="button" id="maker-save-project">編集用 JSON</button>
+        </div>
+      </details>
     </div>
   </div>
   <div class="assembly-editor">
@@ -180,13 +191,11 @@
         <select id="maker-template-list" aria-label="登録した組み合わせ"></select>
         <button type="button" id="maker-template-open">配置する</button>
       </details>
-      <details class="project-options"><summary>編集用ファイル</summary>
-        <div class="maker-actions"><button type="button" id="maker-save-project">保存</button><button type="button" id="maker-open-project">読み込む</button></div>
+      <details class="project-options"><summary>端末に保存した設計</summary>
         <label>設計名 <input id="maker-design-name" maxlength="80"></label>
         <button type="button" id="maker-design-save">端末に保存</button>
         <select id="maker-design-list" aria-label="保存した設計"></select>
         <button type="button" id="maker-design-open">設計を開く</button>
-        <input type="file" id="maker-project-file" accept=".json,application/json" hidden>
       </details>
       <details class="fit-options"><summary>穴のはめ合いテスト</summary>
         <button type="button" id="maker-calibration">穴径テストピースSTL</button>
@@ -260,7 +269,7 @@
 </dialog>
 <script type="module">
 import {browserSettings} from './settings.js?v=1.9.14-beta.1';
-import {setupLanguage} from './language.js?v=1.9.14-beta.26';
+import {setupLanguage} from './language.js?v=1.9.14-beta.27';
 document.querySelector('#beta-version').textContent='v'+document.documentElement.dataset.serviceVersion;
 setupLanguage(() => {}, browserSettings(true));
 const help = document.querySelector('#beta-help');
@@ -268,6 +277,6 @@ const helpButton = document.querySelector('#help-open');
 helpButton.onclick = () => help.showModal();
 help.onclose = () => helpButton.focus();
 </script>
-<script type="module" src="./beta/assembly.js?v=23"></script>
+<script type="module" src="./beta/assembly.js?v=24"></script>
 </body>
 </html>
