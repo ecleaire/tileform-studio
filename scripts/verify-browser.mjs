@@ -1560,10 +1560,11 @@ try{
   await click('.more-tools summary');
   await click('#maker-live');
   await click('#maker-live-invite');
-  await poll(()=>evaluate("document.querySelector('#maker-live-code').value.length>100"),'live invitation code');
-  const invitationCode=await evaluate("document.querySelector('#maker-live-code').value");
-  const answerCode=await evaluate(`(async()=>{
-    const {liveDesign}=await import('./beta/live-design.js?v=1');
+  await poll(()=>evaluate("document.querySelector('#maker-live-code').value.length>100"),'live invitation link');
+  const invitationUrl=await evaluate("document.querySelector('#maker-live-code').value");
+  const replyUrl=await evaluate(`(async()=>{
+    const {liveDesign,invitationLink,readInvitationLink}=await import('./beta/live-design.js?v=2');
+    const link=readInvitationLink(${JSON.stringify(invitationUrl)},location.href);
     window.__guestBoard={cells:new Map(),notes:[]};
     window.__liveGuest=liveDesign({
       read:()=>window.__guestBoard,
@@ -1572,9 +1573,18 @@ try{
       onState:state=>{window.__guestPeerState=state;},
       onNotice:message=>{window.__guestNotice=message;}
     });
-    return window.__liveGuest.join(${JSON.stringify(invitationCode)});
+    const code=await window.__liveGuest.join(link.code);
+    return invitationLink(location.href,'reply',{id:link.id,code});
   })()`);
-  await setField('maker-live-input',answerCode);
+  await click('#live-design form button');
+  await evaluate(`(async()=>{
+    const {readInvitationLink}=await import('./beta/live-design.js?v=2');
+    const channel=new BroadcastChannel('technic-studio-live-links');
+    channel.postMessage({type:'reply',link:readInvitationLink(${JSON.stringify(replyUrl)},location.href)});
+    channel.close();
+  })()`);
+  await poll(()=>evaluate(`document.querySelector('#live-design').open &&
+    document.querySelector('#maker-live-input').value===${JSON.stringify(replyUrl)}`),'reply forwarded to the waiting host tab');
   await click('#maker-live-connect');
   await poll(()=>evaluate("window.__guestPeerState?.connected===1 && window.__guestBoard.cells.size>0"),'guest received host design');
   await click('#live-design form button');
@@ -1595,6 +1605,11 @@ try{
   await click('.more-tools summary');
   await click('#maker-live');
   await click('#maker-live-stop');
+  await click('#live-design form button');
+  await evaluate(`location.hash=${JSON.stringify(new URL(invitationUrl).hash)}`);
+  await poll(()=>evaluate(`document.querySelector('#live-design').open &&
+    document.querySelector('#maker-live-input').value===${JSON.stringify(invitationUrl)}`),'invite link prefills the join dialog');
+  assert.equal(await evaluate('location.hash'),'');
   await click('#live-design form button');
   if(!rtcCandidates) await evaluate('globalThis.RTCPeerConnection=window.__realRTC');
   await click('#normal-link');

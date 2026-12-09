@@ -240,3 +240,21 @@ export function liveDesign({read,apply,validate,onState,onNotice}) {
 
   return {invite,join,connect,stop,publish, get busy(){return role==='guest' && (!known || pending);}};
 }
+
+export function invitationLink(location,kind,{id,code}) {
+  const url=new URL(location);
+  url.search='';
+  url.hash=`live-${kind}=${id}.${code}`;
+  return url.href;
+}
+
+export function readInvitationLink(input,location) {
+  let url;
+  try { url=new URL(input,location); } catch { return null; }
+  const page=new URL(location);
+  if(url.origin!==page.origin || url.pathname!==page.pathname) return null;
+  const match=/^#live-(invite|reply)=([a-f0-9-]{36})\.([A-Za-z0-9_-]{1,16000})$/.exec(url.hash);
+  if(!match) return null;
+  const [,kind,id,code]=match;
+  return {kind,id,code};
+}

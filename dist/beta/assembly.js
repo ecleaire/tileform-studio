@@ -4,7 +4,7 @@ import {boardSize, holeCenterHeight, workspaceSize, buildAssembly, cellKey, voxe
 
 import {directions as steps,parseProject,parseNotes,serializeProject} from './project.js?v=5';
 import {createShareLink,readShareLink} from './share-link.js?v=1';
-import {liveDesign} from './live-design.js?v=1';
+import {liveDesign,invitationLink,readInvitationLink} from './live-design.js?v=2';
 import {PITCH} from '../core.js?v=1.9.14';
 const storage = browserSettings(true);
 const key = 'tileform.assembly.v1';
@@ -1123,12 +1123,13 @@ get('open-project').onclick=()=>get('project-file').click();
 const liveDialog=document.querySelector('#live-design');
 const liveInput=get('live-input'), liveCode=get('live-code'), liveStatus=get('live-status');
 let liveRole=null, invitation=null, openingConnection=false, checkpoint=null;
+const liveLinks=typeof BroadcastChannel==='function'?new BroadcastChannel('technic-studio-live-links'):null;
 let connectionState={role:null,connected:0,pending:false};
 function showLiveStatus() {
   const {role,connected,pending}=connectionState;
   liveStatus.textContent=connected ? (pending?'変更を同期中…':`接続中 · ${connected}台`) :
-    invitation ? '招待コードを送り、応答コードを入力してください。' :
-    role==='guest' && liveCode.value ? '応答コードを主催者に送ってください。' :
+    invitation ? '招待リンクを送り、返ってきた応答リンクを開いてください。' :
+    role==='guest' && liveCode.value ? '応答リンクまたはコードを主催者に送ってください。' :
     role ? '相手との接続を待っています。' : '';
   get('live-invite').disabled=openingConnection || Boolean(invitation) || role==='guest';
   get('live-join').disabled=openingConnection || Boolean(role);
@@ -1193,28 +1194,77 @@ async function connectLive(action) {
 get('live').onclick=get('live-indicator').onclick=()=>{showLiveStatus();liveDialog.showModal();};
 get('live-invite').onclick=()=>connectLive(async()=>{
   invitation=await liveSession.invite();
-  liveCode.value=invitation.code;
+  liveCode.value=invitationLink(location.href,'invite',invitation);
   liveInput.value='';
 });
 get('live-join').onclick=async()=>{
   if(!liveInput.value.trim()) {liveInput.focus();return;}
-  await connectLive(async()=>{liveCode.value=await liveSession.join(liveInput.value.trim());});
+  const input=liveInput.value.trim(), link=readInvitationLink(input,location.href);
+  if(link && link.kind!=='invite') {liveStatus.textContent='招待リンクを入力してください。';return;}
+  await connectLive(async()=>{
+    const answer=await liveSession.join(link?.code ?? input);
+    liveCode.value=link ? invitationLink(location.href,'reply',{id:link.id,code:answer}) : answer;
+  });
 };
 get('live-connect').onclick=async()=>{
   if(!invitation || !liveInput.value.trim()) {liveInput.focus();return;}
+  const input=liveInput.value.trim(), link=readInvitationLink(input,location.href);
+  if(link && (link.kind!=='reply' || link.id!==invitation.id)) {
+    liveStatus.textContent='この招待への応答リンクを入力してください。';return;
+  }
   await connectLive(async()=>{
-    await liveSession.connect(invitation.id,liveInput.value.trim());
+    await liveSession.connect(invitation.id,link?.code ?? input);
     invitation=null;liveInput.value='';liveCode.value='';
   });
 };
 get('live-copy').onclick=async()=>{
-  try {await navigator.clipboard.writeText(liveCode.value);liveStatus.textContent='コードをコピーしました。';}
+  try {await navigator.clipboard.writeText(liveCode.value);liveStatus.textContent='相手に渡す情報をコピーしました。';}
   catch {liveCode.focus();liveCode.select();}
 };
 get('live-stop').onclick=()=>{
   liveInput.value='';liveCode.value='';
   liveSession.stop();
 };
+
+function openLiveLink(link) {
+  liveInput.value=invitationLink(location.href,link.kind,link);
+  showLiveStatus();
+  if(!liveDialog.open) liveDialog.showModal();
+}
+function acceptLiveReply(link) {
+  if(link?.kind!=='reply' || invitation?.id!==link.id) return false;
+  openLiveLink(link);
+  liveStatus.textContent='応答を受け取りました。「応答で接続」を押してください。';
+  return true;
+}
+function readLiveLocation() {
+  if(!location.hash.startsWith('#live-')) return;
+  const link=readInvitationLink(location.href,location.href);
+  const url=new URL(location.href);
+  url.hash='';
+  window.history.replaceState(window.history.state,'',url);
+  if(!link) {status.textContent='同時編集のリンクが無効です。';return;}
+  if(link.kind==='invite') {
+    openLiveLink(link);
+    if(liveRole) liveStatus.textContent='参加するには、現在の同時編集を切断してください。';
+    return;
+  }
+  if(acceptLiveReply(link)) return;
+  openLiveLink(link);
+  liveLinks?.postMessage({type:'reply',link});
+  liveStatus.textContent='招待を作成したタブで応答を確認してください。届かない場合は下の応答をコピーして貼り付けてください。';
+  liveCode.value=liveInput.value;
+  get('live-copy').disabled=false;
+}
+liveLinks?.addEventListener('message',event=>{
+  if(event.data?.type!=='reply') return;
+  // Revalidate the incoming fields before forwarding them to the connection UI.
+  const link=event.data.link;
+  if(!link || typeof link.id!=='string' || typeof link.code!=='string') return;
+  acceptLiveReply(readInvitationLink(invitationLink(location.href,'reply',link),location.href));
+});
+window.addEventListener('hashchange',readLiveLocation);
+readLiveLocation();
 
 const shareDialog=document.querySelector('#share-design');
 const shareStatus=get('share-status'), shareField=get('share-url'), copyLink=get('share-copy');
