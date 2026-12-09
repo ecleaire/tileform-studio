@@ -562,7 +562,7 @@ try{
       const stable=rect('#maker-view').top===view.top;
       inspector.scrollTop=0;
       const editor=rect('#technic-assembly');
-      const editBar=[...document.querySelectorAll('.edit-icon-bar button,#maker-export')];
+      const editBar=[...document.querySelectorAll('.editor-tools button,.edit-icon-bar button,#maker-export')];
       const editButtonsFit=editBar.every(button=>{
         const {left,right,top,bottom,width,height}=button.getBoundingClientRect();
         return left>=0 && right<=innerWidth && width>=40 && height>=40 && bottom<=view.top+1 &&
@@ -639,9 +639,15 @@ try{
   await send('Input.dispatchKeyEvent',{type:'keyDown',key:'Escape',code:'Escape'});
   await send('Input.dispatchKeyEvent',{type:'keyUp',key:'Escape',code:'Escape'});
   assert.equal(await evaluate("document.querySelector('#maker-pointer').getAttribute('aria-pressed')"),'true');
+  const selectionMode=()=>evaluate(`({
+    pressed:[...document.querySelectorAll('.editor-tools button[aria-pressed=true]')].map(button=>button.id),
+    badge:document.querySelector('#maker-mode').textContent,
+    marked:getComputedStyle(document.querySelector('.editor-tools button[aria-pressed=true]')).boxShadow!=='none'
+  })`);
   await click('#maker-range');
+  assert.deepEqual(await selectionMode(),{pressed:['maker-range'],badge:'範囲選択',marked:true});
   await click('#maker-pointer');
-  assert.equal(await evaluate("document.querySelector('#maker-range').getAttribute('aria-pressed')"),'false');
+  assert.deepEqual(await selectionMode(),{pressed:['maker-pointer'],badge:'移動モード',marked:true});
   await click('.plan-view summary');
   await click('.layout-options summary');
   assert.equal(await evaluate("['#maker-grid','#maker-clear'].every(s=>document.querySelector(s).checkVisibility())"),true);

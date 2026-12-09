@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>テクニックパーツ設計 | Tileform Studio Beta</title>
   <meta name="description" content="テクニック用ビームを設計し、1Lパーツを組み立ててSTLで書き出せます。">
-  <link rel="stylesheet" href="./beta/technic.css?v=24">
+  <link rel="stylesheet" href="./beta/technic.css?v=25">
   <script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script>
 </head>
 <body class="technic-site">
@@ -21,9 +21,13 @@
   <div class="workspace-heading">
     <h2 class="visually-hidden">テクニックパーツを組み立てる</h2>
     <div class="workplane-bar">
-      <div class="editor-tools">
-        <button type="button" id="maker-pointer" aria-pressed="true" title="選択・移動 (Esc)" aria-keyshortcuts="Escape">選択・移動</button>
-        <button type="button" id="maker-range" aria-pressed="false">範囲選択</button>
+      <div class="editor-tools" role="group" aria-label="選択モード">
+        <button type="button" id="maker-pointer" aria-pressed="true" aria-label="選択・移動" title="選択・移動 (Esc)" aria-keyshortcuts="Escape">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 10-6.1 1.2-3.3 5.6z"/></svg>
+        </button>
+        <button type="button" id="maker-range" aria-pressed="false" aria-label="範囲選択" title="範囲選択">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="14" rx="1" stroke-dasharray="3 2"/></svg>
+        </button>
       </div>
       <label class="level-control">Z <select id="maker-level" aria-label="作業面の高さ"></select></label>
     </div>
@@ -219,7 +223,7 @@
 </dialog>
 <script type="module">
 import {browserSettings} from './settings.js?v=1.9.14-beta.1';
-import {setupLanguage} from './language.js?v=1.9.14-beta.23';
+import {setupLanguage} from './language.js?v=1.9.14-beta.24';
 setupLanguage(() => {}, browserSettings(true));
 const help = document.querySelector('#beta-help');
 const helpButton = document.querySelector('#help-open');
