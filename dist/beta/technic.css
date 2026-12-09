@@ -828,3 +828,17 @@ button:disabled { opacity: .5; cursor: default; }
 @media (pointer:coarse) {
   #maker-panel-edge { display:none; }
 }
+
+#share-design,#open-shared-design {
+  width:min(430px,calc(100% - 24px));
+  padding:16px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  color:var(--ink);
+}
+#share-design::backdrop,#open-shared-design::backdrop { background:#14213670; }
+#share-design h2,#open-shared-design h2 { margin:0; font-size:18px; }
+#maker-share-url { width:100%; min-height:40px; padding-inline:6px; }
+#maker-share-status { min-height:1.4em; }
+.share-actions { display:flex; flex-wrap:wrap; gap:6px; justify-content:flex-end; }
+.share-actions button { min-height:40px; }

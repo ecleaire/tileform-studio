@@ -3,6 +3,7 @@ import {partWidth, loadTechnicSTL, presets, modelFile, boreDiameter, holeAxis, w
 import {boardSize, holeCenterHeight, workspaceSize, buildAssembly, cellKey, voxelKey, splitLayers, levelHeights, filletFile, insideCorners} from './assembly-solid.js?v=8';
 
 import {directions as steps,parseProject,parseNotes,serializeProject} from './project.js?v=5';
+import {createShareLink,readShareLink} from './share-link.js?v=1';
 import {PITCH} from '../core.js?v=1.9.14';
 const storage = browserSettings(true);
 const key = 'tileform.assembly.v1';
@@ -1112,7 +1113,37 @@ get('save-project').onclick=()=>{
   setTimeout(()=>URL.revokeObjectURL(link.href),10000);
 };
 get('open-project').onclick=()=>get('project-file').click();
+const shareDialog=document.querySelector('#share-design');
+const shareStatus=get('share-status'), shareField=get('share-url'), copyLink=get('share-copy');
+let shareRequest=0;
 get('share-project').onclick=async()=>{
+  const request=++shareRequest;
+  shareField.value='';
+  copyLink.disabled=true;
+  shareStatus.textContent='共有リンクを準備中…';
+  shareDialog.showModal();
+  try {
+    const link=await createShareLink(serializeProject(assembly,notes),location.href);
+    if(request!==shareRequest || !shareDialog.open) return;
+    shareField.value=link;
+    copyLink.disabled=false;
+    shareStatus.textContent='';
+  } catch(error) {
+    if(request!==shareRequest || !shareDialog.open) return;
+    shareStatus.textContent=error instanceof RangeError?'設計が大きいため、JSONで共有してください。':'リンクを作成できませんでした。JSONで共有できます。';
+  }
+};
+copyLink.onclick=async()=>{
+  if(!shareField.value) return;
+  try {
+    await navigator.clipboard.writeText(shareField.value);
+    shareStatus.textContent='共有リンクをコピーしました。';
+  } catch {
+    shareField.focus();shareField.select();
+    shareStatus.textContent='選択されたリンクをコピーしてください。';
+  }
+};
+get('share-file').onclick=async()=>{
   const file=new File([serializeProject(assembly,notes)],'Technic-Studio.json',{type:'application/json'});
   if(navigator.canShare?.({files:[file]})) {
     try { await navigator.share({files:[file]}); }
@@ -1132,6 +1163,45 @@ get('project-file').onchange=async event=>{
     edit(layer,null,new Set(),[...layer.values()],next,null,null,loadedNotes);
   } catch { status.textContent='編集用ファイルを読み込めませんでした。'; }
 };
+
+const sharedDialog=document.querySelector('#open-shared-design');
+let incomingDesign;
+function dismissShareHash() {
+  const url=new URL(location.href);
+  if(!url.hash.startsWith('#design=')) return;
+  url.hash='';
+  window.history.replaceState(window.history.state,'',url);
+}
+async function prepareSharedDesign() {
+  const hash=location.hash;
+  try {
+    const project=await readShareLink(hash);
+    if(project===null || hash!==location.hash) return;
+    incomingDesign=parseProject(project);
+    if(!sharedDialog.open) sharedDialog.showModal();
+  } catch {
+    if(hash!==location.hash) return;
+    dismissShareHash();
+    status.textContent='共有リンクを開けませんでした。';
+  }
+}
+sharedDialog.addEventListener('close',()=>{
+  incomingDesign=null;
+  dismissShareHash();
+});
+get('open-shared').onclick=()=>{
+  if(!incomingDesign || checkingSupport) return;
+  const {cells:next,notes:loadedNotes}=incomingDesign;
+  const levels=splitLayers(next);
+  const firstLevel=Math.min(...levels.keys(),...loadedNotes.map(note=>note.z));
+  const target=Number.isFinite(firstLevel)?firstLevel:0;
+  const layer=levels.get(target) ?? new Map();
+  activeShape=null;
+  edit(layer,null,new Set(),[],next,'共有設計を開く',target,loadedNotes);
+  sharedDialog.close();
+};
+window.addEventListener('hashchange',prepareSharedDesign);
+prepareSharedDesign();
 
 function confirmSeparateParts(count,components) {
   const dialog = document.querySelector('#export-review');

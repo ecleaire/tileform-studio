@@ -7,7 +7,7 @@
   <title>テクニックパーツ設計 | Tileform Studio Beta</title>
   <meta name="description" content="テクニック用ビームを設計し、1Lパーツを組み立ててSTLで書き出せます。">
   <link rel="icon" type="image/svg+xml" href="./beta/favicon.svg">
-  <link rel="stylesheet" href="./beta/technic.css?v=30">
+  <link rel="stylesheet" href="./beta/technic.css?v=31">
   <script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script>
 </head>
 <body class="technic-site">
@@ -59,7 +59,7 @@
           <button type="button" id="maker-tool-align">整列</button>
           <button type="button" id="maker-tool-mirror">反転して複製</button>
           <button type="button" id="maker-workplane" aria-pressed="false">作業面を選択</button>
-          <button type="button" id="maker-share-project">設計を共有</button>
+          <button type="button" id="maker-share-project" aria-haspopup="dialog">共有リンクを作成</button>
         </div>
       </details>
       <output id="maker-distance-result" aria-live="polite"></output>
@@ -224,6 +224,25 @@
     </div>
   </form>
 </dialog>
+<dialog id="share-design" aria-labelledby="share-design-title">
+  <h2 id="share-design-title">共有リンクを作成</h2>
+  <p>リンクを受け取った人は、この設計を自分のブラウザで開いて編集できます。リンクにはメモも含まれます。</p>
+  <input id="maker-share-url" type="url" aria-label="共有リンク" readonly>
+  <p id="maker-share-status" role="status"></p>
+  <div class="share-actions">
+    <button id="maker-share-copy" type="button" disabled>リンクをコピー</button>
+    <button id="maker-share-file" type="button">JSONで共有</button>
+    <form method="dialog"><button>閉じる</button></form>
+  </div>
+</dialog>
+<dialog id="open-shared-design" aria-labelledby="open-shared-title" aria-describedby="open-shared-message">
+  <h2 id="open-shared-title">共有された設計を開く</h2>
+  <p id="open-shared-message">現在の編集画面を共有された設計に切り替えます。切り替えは「元に戻す」で取り消せます。</p>
+  <div class="share-actions">
+    <form method="dialog"><button autofocus>キャンセル</button></form>
+    <button id="maker-open-shared" type="button">共有された設計を開く</button>
+  </div>
+</dialog>
 <dialog id="reset-beta" aria-labelledby="reset-beta-title" aria-describedby="reset-beta-message">
   <h2 id="reset-beta-title">ベータ版を初期状態に戻しますか？</h2>
   <p id="reset-beta-message">このブラウザのベータ版で編集中の配置、保存した設計、登録した組み合わせ、設定を削除し、最初のL字の配置に戻します。この操作は取り消せません。</p>
@@ -270,7 +289,7 @@
 </dialog>
 <script type="module">
 import {browserSettings} from './settings.js?v=1.9.14-beta.1';
-import {setupLanguage} from './language.js?v=1.9.14-beta.27';
+import {setupLanguage} from './language.js?v=1.9.14-beta.28';
 document.querySelector('#beta-version').textContent='v'+document.documentElement.dataset.serviceVersion;
 setupLanguage(() => {}, browserSettings(true));
 const help = document.querySelector('#beta-help');
@@ -278,6 +297,6 @@ const helpButton = document.querySelector('#help-open');
 helpButton.onclick = () => help.showModal();
 help.onclose = () => helpButton.focus();
 </script>
-<script type="module" src="./beta/assembly.js?v=25"></script>
+<script type="module" src="./beta/assembly.js?v=26"></script>
 </body>
 </html>

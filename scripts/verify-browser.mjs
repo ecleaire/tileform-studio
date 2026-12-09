@@ -59,7 +59,7 @@ try{
     },'published beta for '+version,180000);
     const {modelFile,presets}=await import('../dist/beta/technic-assets.js');
     const technicModels=[...presets].flatMap(shape=>['vertical','horizontal'].map(bore=>'beta/assets/'+modelFile({shape,bore})));
-    for(const file of [...technicModels,'index.html','beta/assembly-view.js','beta/rotation-handles.js','beta/technic.css','beta/favicon.svg','beta/technic-assets.js','beta/assembly.js','beta/project.js','beta/assembly-solid.js','beta/assets/MetaFillet.stl','typography.css','guide.html','en.html','guide.css','sitemap.xml','changelog.html','changelog.css','history-dialog.js','history-dialog.css','formats.js','app.js','core.js','settings.js','split.js','split-panel.js','split-preview.js','language.js','export-worker.js','solid.js','style.css','assets/corner.stl','assets/edge.stl','assets/center.stl','assets/v2/corner.stl','assets/v2/edge.stl','assets/v2/center.stl','assets/v3/corner.stl','assets/v3/edge.stl','assets/v3/center.stl','vendor/manifold.wasm']){
+    for(const file of [...technicModels,'index.html','beta/assembly-view.js','beta/rotation-handles.js','beta/technic.css','beta/favicon.svg','beta/technic-assets.js','beta/assembly.js','beta/project.js','beta/share-link.js','beta/assembly-solid.js','beta/assets/MetaFillet.stl','typography.css','guide.html','en.html','guide.css','sitemap.xml','changelog.html','changelog.css','history-dialog.js','history-dialog.css','formats.js','app.js','core.js','settings.js','split.js','split-panel.js','split-preview.js','language.js','export-worker.js','solid.js','style.css','assets/corner.stl','assets/edge.stl','assets/center.stl','assets/v2/corner.stl','assets/v2/edge.stl','assets/v2/center.stl','assets/v3/corner.stl','assets/v3/edge.stl','assets/v3/center.stl','vendor/manifold.wasm']){
       const response=await fetch(origin+'/'+file+'?v='+version,{signal:AbortSignal.timeout(15000),cache:'no-store'});
       assert.equal(response.status,200,'published '+file);
       const digest=buffer=>createHash('sha256').update(buffer).digest('hex');
@@ -1447,6 +1447,38 @@ try{
   await click('.more-tools summary');
   await click('#maker-ungroup');
   assert.ok((await savedParts()).filter(p=>p.y===11&&p.x>=12).every(p=>!p.group));
+  await click('.more-tools summary');
+  await click('#maker-share-project');
+  await poll(()=>evaluate("!document.querySelector('#maker-share-copy').disabled"),'share link ready');
+  const sharedUrl=await evaluate("document.querySelector('#maker-share-url').value");
+  assert.ok(new URL(sharedUrl).hash.startsWith('#design='));
+  const sharedParts=await savedParts();
+  const sharedNotes=await evaluate("JSON.parse(localStorage.getItem('tileform.beta.assembly.v1')).notes");
+  await evaluate("Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>{window.__copiedLink=value;}}})");
+  await click('#maker-share-copy');
+  await poll(()=>evaluate("Boolean(window.__copiedLink)"),'share link copied');
+  assert.equal(await evaluate('window.__copiedLink'),sharedUrl);
+  await click('#share-design form button');
+  await click('#maker-clear');
+  await evaluate(`location.hash=${JSON.stringify(new URL(sharedUrl).hash)}`);
+  await poll(()=>evaluate("document.querySelector('#open-shared-design').open"),'incoming shared design');
+  assert.equal((await savedParts()).length,0,'shared design is only loaded on confirmation');
+  await click('#open-shared-design form button');
+  await poll(()=>evaluate("location.hash===''"),'cancel clears the share hash');
+  assert.equal((await savedParts()).length,0);
+  const recipientPage=new URL(sharedUrl);
+  recipientPage.searchParams.set('receiver','1');
+  const beforeShareNav=await evaluate('performance.timeOrigin');
+  await send('Page.navigate',{url:recipientPage.href});
+  await poll(()=>evaluate(`performance.timeOrigin!==${beforeShareNav} && document.querySelector('#open-shared-design')?.open`),'shared design opens on a new page');
+  await click('#maker-open-shared');
+  await poll(async()=>(await savedParts()).length===sharedParts.length,'shared parts loaded for editing');
+  assert.deepEqual(await savedParts(),sharedParts);
+  assert.deepEqual(await evaluate("JSON.parse(localStorage.getItem('tileform.beta.assembly.v1')).notes"),sharedNotes);
+  await click('#maker-undo');
+  assert.equal((await savedParts()).length,0,'opening shared design can be undone');
+  await click('#maker-redo');
+  assert.deepEqual(await savedParts(),sharedParts);
   const libraryTime=await evaluate('performance.timeOrigin');
   await send('Page.reload');await poll(()=>evaluate(`performance.timeOrigin!==${libraryTime} && (${betaReady})`),'reopen saved libraries');
   await poll(()=>evaluate("document.querySelector('#maker-template-list').selectedOptions[0]?.text==='Bracket' && document.querySelector('#maker-design-list').selectedOptions[0]?.text==='Fixture'"),'named assets survive reload');
