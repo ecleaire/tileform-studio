@@ -7,12 +7,12 @@
   <title>テクニックパーツ設計 | Tileform Studio Beta</title>
   <meta name="description" content="テクニック用ビームを設計し、1Lパーツを組み立ててSTLで書き出せます。">
   <link rel="icon" type="image/svg+xml" href="./beta/favicon.svg">
-  <link rel="stylesheet" href="./beta/technic.css?v=27">
+  <link rel="stylesheet" href="./beta/technic.css?v=28">
   <script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script>
 </head>
 <body class="technic-site">
 <header class="technic-header">
-  <h1><i class="beam-mark" aria-hidden="true"></i>Technic Studio <small>Beta</small></h1>
+  <h1><i class="beam-mark" aria-hidden="true"></i>Technic Studio <small>Beta <span id="beta-version"></span></small></h1>
   <nav><a id="normal-link" href="./">通常版に戻る</a>
     <button type="button" id="help-open" aria-haspopup="dialog" aria-controls="beta-help">ヘルプ</button>
     <button type="button" id="language-toggle" aria-label="Switch to English">EN</button></nav>
@@ -261,6 +261,7 @@
 <script type="module">
 import {browserSettings} from './settings.js?v=1.9.14-beta.1';
 import {setupLanguage} from './language.js?v=1.9.14-beta.26';
+document.querySelector('#beta-version').textContent='v'+document.documentElement.dataset.serviceVersion;
 setupLanguage(() => {}, browserSettings(true));
 const help = document.querySelector('#beta-help');
 const helpButton = document.querySelector('#help-open');

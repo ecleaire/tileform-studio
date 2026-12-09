@@ -553,6 +553,7 @@ try{
     const response=await fetch(icon.href);
     return response.ok && response.headers.get('content-type').includes('image/svg+xml');
   })()`),true,'beta tab icon is served as SVG');
+  assert.equal(await evaluate("document.querySelector('#beta-version').textContent"),'v'+version);
   const screens=[[568,320],[360,640],[1024,1366],[320,568],[393,740],[390,780],[390,844],[667,375],[844,390],[768,1024],[820,1180],[1024,768],[1366,1024],[1920,1080],[1280,844]];
   for (const [width,height] of screens) {
     const touch=width<=1024 || height===1024;
@@ -567,6 +568,8 @@ try{
       const stable=rect('#maker-view').top===view.top;
       inspector.scrollTop=0;
       const editor=rect('#technic-assembly');
+      const versionLabel=rect('#beta-version');
+      const versionFits=versionLabel.width>0 && versionLabel.right<=innerWidth;
       const editBar=[...document.querySelectorAll('.editor-tools button,.edit-icon-bar button,#maker-export')];
       const editButtonsFit=editBar.every(button=>{
         const {left,right,top,bottom,width,height}=button.getBoundingClientRect();
@@ -578,14 +581,14 @@ try{
         cameraTools.bottom<=view.top+1 &&
         rect('.more-tools summary').right<=cameraTools.right &&
         rect('#maker-show-parts').left>=cameraTools.left;
-      return {toolbarPositions,editButtonsFit,stacked:panel.top>=view.bottom-1, stable, width:document.documentElement.scrollWidth,
+      return {versionFits,toolbarPositions,editButtonsFit,stacked:panel.top>=view.bottom-1, stable, width:document.documentElement.scrollWidth,
         edgeToEdge:editor.left===0 && editor.right===document.documentElement.clientWidth &&
           getComputedStyle(document.querySelector('.view-mode-label')).borderTopWidth==='0px',
         usable:view.width>=220 && view.height>=115 && panel.height>=85 && panel.bottom<=innerHeight+1,
         navFits:nav.bottom<=view.bottom+1 && nav.right<=view.right+1,
         toolbar:rect('#maker-export').right<=innerWidth+1 && rect('#maker-undo').left>=0};
     })()`);
-    assert.deepEqual(layout,{toolbarPositions:true,editButtonsFit:true,stacked:width<height && width<=900,stable:true,width,edgeToEdge:true,usable:true,navFits:true,toolbar:true},'editor layout '+width+'×'+height);
+    assert.deepEqual(layout,{versionFits:true,toolbarPositions:true,editButtonsFit:true,stacked:width<height && width<=900,stable:true,width,edgeToEdge:true,usable:true,navFits:true,toolbar:true},'editor layout '+width+'×'+height);
   }
   assert.deepEqual(await evaluate("[...document.querySelectorAll('.edit-icon-bar button')].map(button=>button.getAttribute('aria-label'))"),
     ['コピー','貼り付け','複製','削除','元に戻す','やり直す']);

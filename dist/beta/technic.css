@@ -187,7 +187,7 @@ button:disabled { opacity: .5; cursor: default; }
   gap: 14px;
 }
 .technic-header h1 { margin: 0; font-size: clamp(23px, 3vw, 32px); letter-spacing: -.045em; }
-.technic-header small { color: var(--accent); font: 600 14px/1 monospace; }
+.technic-header small { color: var(--accent); font: 600 14px/1 monospace; white-space: nowrap; }
 .beam-mark {
   width: 54px;
   height: 18px;
@@ -747,4 +747,10 @@ button:disabled { opacity: .5; cursor: default; }
 }
 @media (min-width:560px) and (max-height:540px) and (orientation:landscape) {
   .workspace-heading .camera-tools { overflow:visible; }
+}
+
+@media (max-width: 380px) {
+  .technic-header h1 { gap: 6px; }
+  .technic-header small { font-size: 12px; }
+  .beam-mark { width: 36px; }
 }
