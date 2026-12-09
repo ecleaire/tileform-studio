@@ -27,6 +27,11 @@ const shapeNames = {square:'1L 角型','one-rounded':'1L 片端丸型','two-roun
 const inBoard = value => Number.isInteger(value) && value >= 0 && value < boardSize;
 let cells = fromPieces(example), selected = null, moving = false, exporting = false, focusCell = cellKey(4,4);
 let level=0, assembly=new Map(cells), clipboard;
+const hiddenParts=new Set();
+const isPartHidden=(index,z)=>index!=null && hiddenParts.has(index+z*boardSize**2);
+function keepHiddenParts(previous,next) {
+  for(const key of hiddenParts) if(previous.get(key)!==next.get(key)) hiddenParts.delete(key);
+}
 const levelInput=get('level');
 for(let z=0;z<boardSize;z++) levelInput.add(new Option(z*PITCH+' mm',String(z)));
 levelInput.onchange=()=>{
@@ -121,6 +126,7 @@ function render() {
   get('align').setAttribute('aria-pressed',String(tool==='align'));
   get('multi').setAttribute('aria-pressed',String(tool==='multi'));
   get('copy').setAttribute('aria-pressed',String(copying));
+  get('show-parts').disabled=!hiddenParts.size;
   get('placement').hidden=!activeShape || Boolean(tool);
   const shapeName=activeShape==='beam'?'直線ビーム':shapeNames[activeShape];
   get('mode').classList.toggle('placing',Boolean(activeShape && !tool));
@@ -147,7 +153,10 @@ function render() {
     button.setAttribute('aria-pressed', String(batch.has(index) || index === start || index === selected || Boolean(selectedBeam && piece?.beam === selectedBeam)));
     const label = `列 ${x+1} · 行 ${y+1}`;
     button.setAttribute('aria-label', piece ? label + ' · ' + shapeNames[piece.shape] : label);
+    const hidden=isPartHidden(index,level);
     marker.hidden = !piece;
+    button.classList.toggle('part-hidden',hidden);
+    if(hidden) button.setAttribute('aria-description','非表示のパーツ'); else button.removeAttribute('aria-description');
     marker.dataset.shape = piece?.shape ?? '';
     marker.dataset.bore = piece?.bore ?? 'vertical';
     marker.style.transform = `rotate(${(piece?.turn ?? 0)*90}deg)`;
@@ -212,7 +221,7 @@ function edit(next, nextSelection = selected, nextBatch = new Set(), preserve = 
     updated=new Map(assembly);
     for (const p of cells.values()) updated.delete(voxelKey(p.x,p.y,level));
     for (const [key,p] of next) {
-      const item=level ? {...p,z:level} : p;
+      const item=level && p.z!==level ? {...p,z:level} : p;
       next.set(key,item);
       updated.set(voxelKey(p.x,p.y,level),item);
     }
@@ -223,6 +232,7 @@ function edit(next, nextSelection = selected, nextBatch = new Set(), preserve = 
     const label=action ?? (updated.size>assembly.size ? 'パーツ追加' : updated.size<assembly.size ? 'パーツ削除' : 'パーツ編集');
     history.push({cells,selected,batch,level,assembly,label});
     if (history.length>50) history.shift();
+    keepHiddenParts(assembly,updated);
     batch=nextBatch; resetTool(); assembly=updated; level=targetLevel;
     cells=next;
     selected=nextSelection;
@@ -419,6 +429,7 @@ function rectangle(a,b) {
   const ax=a%boardSize, ay=Math.floor(a/boardSize), bx=b%boardSize, by=Math.floor(b/boardSize);
   const keys=new Set();
   for (const [key,p] of cells) {
+    if (isPartHidden(key,level)) continue;
     if (p.x<Math.min(ax,bx)||p.x>Math.max(ax,bx)||p.y<Math.min(ay,by)||p.y>Math.max(ay,by)) continue;
     if (p.beam) for (const member of groupOf(p)) keys.add(cellKey(member.x,member.y));
     else keys.add(key);
@@ -687,6 +698,9 @@ function alignTo(index,z) {
 }
 function selectCell(index) {
   pendingRotations.length=0;
+  if(isPartHidden(index,level)) {
+    status.textContent='この位置に非表示のパーツがあります。'; return;
+  }
   if(tool==='align') return alignTo(index,level);
   focusCell = index;
   const x = index % boardSize, y = Math.floor(index / boardSize);
@@ -810,7 +824,13 @@ function restoreEdit(from,to) {
   if (!from.length) return;
   editRevision++; checkingSupport=false; pendingRotations.length=0;
   to.push({cells,selected,batch,level,assembly,label:from.at(-1).label});
+  const previous=assembly;
   ({cells,selected,batch,level,assembly} = from.pop());
+  keepHiddenParts(previous,assembly);
+  if(hiddenParts.size) {
+    batch=new Set([...batch].filter(index=>!isPartHidden(index,level)));
+    if(isPartHidden(selected,level)) selected=batch.values().next().value ?? null;
+  }
   if (batch.size) activeShape=null;
   resetTool();
   const group = groupOf(cells.get(selected));
@@ -872,12 +892,30 @@ document.addEventListener('keydown',event=>{
   const x=p.x+delta[0],y=p.y+delta[1];
   if(inBoard(x)&&inBoard(y)) movePart(selected,cellKey(x,y));
 });
+get('hide-parts').onclick=()=>{
+  const parts=boreSelection();
+  if(checkingSupport || !parts.length) return;
+  for(const p of parts) hiddenParts.add(voxelKey(p.x,p.y,p.z));
+  selected=null; batch=new Set(); usePointer();
+  status.textContent='選択したパーツを隠しました。';
+};
+get('show-parts').onclick=()=>{
+  if(!hiddenParts.size) return;
+  hiddenParts.clear(); render();
+  status.textContent='隠したパーツをすべて表示しました。';
+};
 get('clipboard-copy').onclick=copySelection;
 get('paste').onclick=armPaste;
 document.addEventListener('keydown', event => {
   if (event.defaultPrevented || event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey)) return;
   if (document.querySelector('dialog[open]') || event.target.closest('input, textarea, select, [contenteditable]')) return;
   const key = event.key.toLowerCase();
+  if(key==='h') {
+    if(event.shiftKey ? !hiddenParts.size : !boreSelection().length) return;
+    event.preventDefault();
+    if(!event.repeat) get(event.shiftKey?'show-parts':'hide-parts').click();
+    return;
+  }
   if (!event.shiftKey && ['c','v','d'].includes(key)) {
     if (window.getSelection()?.toString() || (key==='v' ? !clipboard : !cells.has(selected))) return;
     event.preventDefault();
@@ -1077,7 +1115,7 @@ get('rotate-forward').onclick=()=>rotateSelection('x',1,true);
 get('rotate-side').onclick=()=>rotateSelection('y',1,true);
 
 // Keep grid editing available while the 3D renderer starts.
-import('./assembly-view.js?v=13').then(({createView}) => {
+import('./assembly-view.js?v=14').then(({createView}) => {
   const selectFromView=index=>{
     const selecting=!tool && !copying && !activeShape && cells.has(index);
     selectCell(index);
@@ -1086,7 +1124,7 @@ import('./assembly-view.js?v=13').then(({createView}) => {
       if(actions.top<panel.top || actions.top+100>panel.bottom) inspector.scrollTop+=actions.top-panel.top;
     }
   };
-  view = createView(document.querySelector('#maker-view'),selectFromView,movePart,()=>!tool && !activeShape && !copying,footprint,()=>Boolean(activeShape || copying || tool==='mirror' || tool==='paste'),()=>prompts[tool] ? tool : '',()=>start,rotateSelection,{stackOn,facePlan,alignTo,aligning:()=>tool==='align',resizeBeam,beam:()=>groupOf(cells.get(selected)),adding:()=>Boolean(activeShape && !tool && !copying)});
+  view = createView(document.querySelector('#maker-view'),selectFromView,movePart,()=>!tool && !activeShape && !copying,footprint,()=>Boolean(activeShape || copying || tool==='mirror' || tool==='paste'),()=>prompts[tool] ? tool : '',()=>start,rotateSelection,{isPartHidden,stackOn,facePlan,alignTo,aligning:()=>tool==='align',resizeBeam,beam:()=>groupOf(cells.get(selected)),adding:()=>Boolean(activeShape && !tool && !copying)});
   refreshView = () => view.update(cells,selected,batch,start,level,assembly);
   refreshView();
 }).catch(() => {

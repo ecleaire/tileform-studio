@@ -596,7 +596,7 @@ try{
         const dimensions=document.querySelector('#maker-dimensions').getBoundingClientRect();
         const inspector=document.querySelector('.maker-inspector').getBoundingClientRect();
         const cameraTools=document.querySelector('.camera-tools');
-        const controls=[...document.querySelectorAll('.cube-space,.view-buttons button,.rotation-tools button,.beam-grips button,.camera-tools button')]
+        const controls=[...document.querySelectorAll('.cube-space,.view-buttons button,.rotation-tools button,.beam-grips button,.camera-tools button,.view-stage .plan-view summary')]
           .filter(control=>control.checkVisibility());
         const blocked=[];
         for(const control of controls) {
@@ -622,6 +622,16 @@ try{
       assert.deepEqual(blocked,[],`camera and beam controls at ${width}×${height}, inspector ${expanded}`);
     }
   }
+  await send('Emulation.setDeviceMetricsOverride',{width:320,height:568,deviceScaleFactor:1,mobile:true});
+  await click('.plan-view summary');
+  assert.ok(await evaluate(`(async()=>{
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+    const stage=document.querySelector('.view-stage').getBoundingClientRect();
+    const plan=document.querySelector('.plan-scroll').getBoundingClientRect();
+    return plan.height>0 && plan.top>=stage.top && plan.right<=stage.right;
+  })()`),'open plan fits within a small phone viewport');
+  await click('.plan-view summary');
+  assert.equal(await evaluate("document.querySelector('.plan-scroll').checkVisibility()"),false);
   await click('#maker-measure');
   await click('#maker-undo');
   await click('#maker-pointer');
@@ -651,6 +661,14 @@ try{
   await click('.plan-view summary');
   await click('.layout-options summary');
   assert.equal(await evaluate("['#maker-grid','#maker-clear'].every(s=>document.querySelector(s).checkVisibility())"),true);
+  assert.ok(await evaluate(`(()=>{
+    const stage=document.querySelector('.view-stage').getBoundingClientRect();
+    const toggle=document.querySelector('.plan-view summary').getBoundingClientRect();
+    return toggle.right<=stage.right && toggle.right>=stage.right-8 &&
+      toggle.bottom<=stage.bottom && toggle.bottom>=stage.bottom-8;
+  })()`),'plan toggle is inside the lower-right corner of the 3D viewport');
+  await click('.plan-view summary');
+  assert.equal(await evaluate("document.querySelector('#maker-grid').checkVisibility()"),false);
   assert.deepEqual(await evaluate("performance.getEntriesByType('resource').map(entry=>new URL(entry.name).pathname).filter(path=>/\\/(app|split-panel|split-preview)\\.js$|\\/assets\\/(v[23]\\/)?(corner|edge|center)\\.stl$/.test(path))"),[]);
   assert.equal(await evaluate("document.querySelector('#beta-help').checkVisibility()"),false);
   await click('#help-open');
@@ -753,6 +771,7 @@ try{
     const group=window.__tileformScenes.find(s=>s.getObjectByName('technic-assembly')).getObjectByName('placement-preview');
     return group.children.map(mesh=>[mesh.position.x,mesh.material.color.getHex()]);
   })()`);
+  await click('.plan-view summary');
   const ghostTarget=await evaluate(`(async()=>{
     const cell=document.querySelector('[data-cell="83"]');
     cell.scrollIntoView({block:'center',behavior:'instant'});
@@ -764,6 +783,7 @@ try{
   await poll(async()=>(await ghostState()).length===6,'duplicate preview');
   assert.equal((await ghostState()).filter(([,color])=>color===0xd23841).length,5);
   await click('[data-cell="83"]');
+  await click('.plan-view summary');
   assert.equal(await evaluate("document.querySelectorAll('.maker-cell .maker-piece:not([hidden])').length"),6);
   const copyPoint = await screenPoint(32,-72), copyDrop = await screenPoint(40,-72);
   for(const [type,touchPoints] of [['touchStart',[copyPoint]],['touchMove',[copyDrop]],['touchEnd',[]]]) {
@@ -1196,6 +1216,20 @@ try{
   await chooseCell(8,8);
   const sceneObject=name=>"window.__tileformScenes.find(s=>s.getObjectByName('technic-assembly')).getObjectByName("+JSON.stringify(name)+")";
   await poll(()=>evaluate(sceneObject('connection-faces')+".children[0]?.geometry.attributes.position.count>0"),'exposed connection faces');
+  const layoutBeforeHide=await savedParts();
+  await click('#maker-hide-parts');
+  assert.equal(await evaluate("document.querySelector('#maker-show-parts').disabled"),false);
+  assert.equal(await evaluate(sceneObject('technic-assembly')+".children.filter(m=>m.userData.cell===176).every(m=>!m.visible)"),true);
+  assert.ok(await evaluate("document.querySelector('[data-cell=\"176\"]').classList.contains('part-hidden')"));
+  assert.deepEqual(await savedParts(),layoutBeforeHide);
+  await evaluate('window.__lastExport=null');
+  await click('#maker-export');
+  await poll(()=>evaluate('Boolean(window.__lastExport)'),'hidden part remains in STL');
+  assert.deepEqual((await exportedMesh()).dimensions,[7.8,7.8,7.8]);
+  await click('#maker-show-parts');
+  assert.equal(await evaluate("document.querySelector('#maker-show-parts').disabled"),true);
+  await click('[name=maker-shape][value=square]');
+  await poll(()=>evaluate(sceneObject('connection-faces')+".visible"),'shown part accepts placement again');
   const rim=await screenPoint(67,-61,7.8);
   const mouse=(type,point)=>send('Input.dispatchMouseEvent',{type,button:'left',buttons:type==='mouseReleased'?0:1,clickCount:1,...point});
   await mouse('mousePressed',rim); await mouse('mouseReleased',rim);

@@ -323,7 +323,6 @@ button:disabled { opacity: .5; cursor: default; }
   #technic-assembly .assembly-editor { grid-template-columns: minmax(0,1fr); }
   #maker-view { height: 300px; }
   .maker-inspector { border-left: 0; }
-  .plan-view { max-width: 340px; }
 }
 .shape-palette { grid-template-columns: repeat(2,minmax(0,1fr)); }
 .beam-icon { display:block; width:60px; height:20px; margin:6px 0; border-radius:10px; background:radial-gradient(circle,#fff 32%,transparent 36%) 0 0/20px 20px,#425380; }
@@ -482,7 +481,6 @@ button:disabled { opacity: .5; cursor: default; }
   #maker-view { position: absolute; inset: 0; height: auto; }
   .maker-inspector { min-height: 0; overflow-y: auto; border-left: 0; border-top: 1px solid var(--line); }
   .shape-palette { grid-template-columns: repeat(4,minmax(0,1fr)); }
-  .plan-view { max-width: none; }
 }
 
 @media (min-width: 560px) and (max-height: 540px) and (orientation: landscape) {
@@ -509,7 +507,7 @@ button:disabled { opacity: .5; cursor: default; }
   .view-buttons { grid-template-columns: repeat(3,auto); }
 }
 @container technic-view (max-height: 155px) and (min-width: 320px) {
-  .cube-space { height:54px; }
+  .cube-space { height:44px; }
   .view-buttons { grid-template-columns: repeat(5,auto); }
 }
 @container technic-view (230px < height < 314px) {
@@ -609,3 +607,64 @@ button:disabled { opacity: .5; cursor: default; }
   .workspace-actions #maker-export { width:44px; height:44px; }
   .workspace-actions #maker-export span { display:none; }
 }
+
+.camera-tools button {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  min-width:44px;
+  min-height:40px;
+  padding:4px 8px;
+}
+.camera-tools button[hidden] { display:none; }
+.camera-tools svg { width:21px; height:21px; flex:none; }
+#maker-panel[aria-expanded=true] .panel-open-label,
+#maker-panel[aria-expanded=false] .panel-close-label,
+#maker-distance-result:empty { display:none; }
+#maker-distance-result:not(:empty) { align-self:center; padding-inline:4px; white-space:nowrap; }
+@media (max-width:480px) {
+  #maker-measure span,#maker-distance span { display:none; }
+}
+@media (pointer:coarse) {
+  .camera-tools button { min-height:44px; }
+}
+
+.view-stage > .plan-view { position:absolute; right:4px; bottom:4px; z-index:2; margin:0; max-width:none; }
+.view-stage > .plan-view summary {
+  min-height:40px;
+  display:flex;
+  align-items:center;
+  gap:6px;
+  padding:4px 8px;
+  border:1px solid var(--line);
+  border-radius:5px;
+  background:white;
+  list-style:none;
+  font-size:14px;
+}
+.view-stage > .plan-view summary::-webkit-details-marker { display:none; }
+.view-stage > .plan-view summary::before { content:'▦'; font-size:17px; }
+.view-stage > .plan-view[open] summary { color:#194b76; background:#e5efff; }
+.plan-scroll {
+  position:absolute;
+  right:0;
+  bottom:calc(100% + 4px);
+  width:min(246px,calc(100vw - 36px));
+  max-height:242px;
+  max-height:min(242px, calc(100cqh - 50px));
+  max-width:calc(100cqw - 12px);
+  overflow:auto;
+  overscroll-behavior:contain;
+  padding:4px;
+  border:1px solid var(--line);
+  border-radius:6px;
+  background:white;
+  box-shadow:0 2px 10px rgb(28 38 62 / 18%);
+}
+.plan-scroll #maker-grid { width:100%; margin:0; }
+.view-stage > #maker-status,.view-stage > #maker-recover { bottom:52px; }
+.view-stage > #maker-status { z-index:3; }
+.maker-cell.part-hidden .maker-piece { opacity:.24; }
+#maker-show-parts:not(:disabled) { color:#624307; background:#fff0ba; border-color:#c5a344; }
+#technic-assembly .part-tools .part-actions:has(#maker-hide-parts) { grid-template-columns:repeat(2,minmax(0,1fr)); }

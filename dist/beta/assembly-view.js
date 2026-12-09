@@ -106,7 +106,8 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
     if (event.detail) event.stopImmediatePropagation();
   },true);
   nav('fit').onclick = () => {
-    const box = new THREE.Box3().setFromObject(model);
+    const box = new THREE.Box3();
+    for(const mesh of model.children) if(mesh.visible) box.expandByObject(mesh);
     if (box.isEmpty()) return home();
     const sphere = box.getBoundingSphere(new THREE.Sphere());
     frameView(sphere.center,direction(),Math.max(8,sphere.radius*1.25));
@@ -147,7 +148,7 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
   }
   const guides=new THREE.Group(); guides.name='connection-faces'; scene.add(guides);
   const guideMaterial=new THREE.MeshBasicMaterial({color:0x33a28f,transparent:true,opacity:.18,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1});
-  let guideLayout,guideLevel;
+  let guideLayout,guideLevel,guideVisibility;
   // Require an exterior plane, so the ledge inside a bore cannot act as a workplane.
   function exteriorStep(box,nx,ny,nz,x,y,z) {
     if(nx>.999 && x>=box.max.x-.04) return positiveX;
@@ -159,12 +160,15 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
   const positiveX=[1,0,0],negativeX=[-1,0,0],positiveRow=[0,1,0],negativeRow=[0,-1,0],up=[0,0,1];
   function updateGuides(layout,z) {
     guides.visible=editing.adding() && !inspection.visible;
-    if(!guides.visible || (layout===guideLayout && z===guideLevel)) return;
-    guideLayout=layout; guideLevel=z;
+    const visible=model.children.filter(mesh=>mesh.visible);
+    if(!guides.visible) return;
+    if(layout===guideLayout && z===guideLevel && guideVisibility?.length===visible.length &&
+       guideVisibility.every((mesh,i)=>mesh===visible[i])) return;
+    guideLayout=layout; guideLevel=z; guideVisibility=visible;
     for(const m of guides.children) m.geometry.dispose();
     guides.clear();
     const triangles=[];
-    for(const mesh of model.children) {
+    for(const mesh of visible) {
       const {cell,level}=mesh.userData;
       if(cell==null || level!==z) continue;
       const x=cell%boardSize,y=Math.floor(cell/boardSize);
@@ -210,6 +214,9 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
       return exteriorStep(hit.object.geometry.boundingBox,...hit.face.normal.toArray(),...hit.point.toArray());
     }
   }
+  function visibleHits() {
+    return ray.intersectObjects(model.children.filter(mesh=>mesh.visible),false);
+  }
   function cellAt(point) {
     if (!point) return;
     const x=Math.round(point.x/PITCH), y=Math.round(-point.y/PITCH);
@@ -244,7 +251,7 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
     canvas.focus({preventScroll:true});
     press = {id:event.pointerId,x:event.clientX,y:event.clientY,moved:false,multitouch:false};
     const point = pointerPoint(event);
-    const hits=ray.intersectObjects(model.children,false);
+    const hits=visibleHits();
     const surfaceHit=hits[0];
     if(editing.aligning() && surfaceHit?.object.userData.cell!=null) {
       press.reference=surfaceHit.object.userData; canvas.setPointerCapture(event.pointerId);
@@ -267,7 +274,7 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
       event.stopImmediatePropagation();
       return;
     }
-    const part = requested?.get(source);
+    const part = editing.isPartHidden(source,activeLevel) ? null : requested?.get(source);
     press.touchPlace = event.pointerType==='touch' && isPlacing() && !part;
     controls.touches.ONE = press.touchPlace ? -1 : THREE.TOUCH.ROTATE;
     if (press.touchPlace && point) previewPoint(point);
@@ -296,7 +303,7 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
     }
     if (!drag) {
       if (!press || (press.touchPlace && !press.multitouch)) {
-        const point=pointerPoint(event), hit=!press && editing.adding() && ray.intersectObjects(model.children,false)[0];
+        const point=pointerPoint(event), hit=!press && editing.adding() && visibleHits()[0];
         const step=addFace(hit);
         if(step) showGhost(editing.facePlan(hit.object.userData.cell,hit.object.userData.level,...step));
         else previewPoint(point);
@@ -609,12 +616,14 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
   axisLines.name='bore-centerlines';axisLines.renderOrder=4; scene.add(axisLines);
   nav('axes').onchange=nav('isolate').onchange=()=>highlight();
   function highlight(cell = activeCell) {
-    if(renderedAssembly) updateGuides(renderedAssembly,activeLevel);
     const part = requested?.get(cell);
     const axisPoints=[];
     bounds.makeEmpty();
     selectionFrame.position.set(0,0,0);
     for (const mesh of model.children) {
+      const {level,cell:meshCell,corner}=mesh.userData;
+      mesh.visible=corner ? !corner.some(index=>editing.isPartHidden(index,level)) : !editing.isPartHidden(meshCell,level);
+      if(!mesh.visible) continue;
       const chosen = mesh.userData.level===activeLevel && (groupSelection.has(mesh.userData.cell) || mesh.userData.cell===marked || (part && (mesh.userData.cell===cell || (part.beam && mesh.userData.beam===part.beam))));
       mesh.material = chosen ? selectedMaterial : nav('isolate').checked && mesh.userData.level!==activeLevel ? faded : materials.get(mesh.userData.kind);
       if (chosen) {
@@ -627,6 +636,7 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
         }
       }
     }
+    if(renderedAssembly) updateGuides(renderedAssembly,activeLevel);
     axisLines.geometry.dispose(); axisLines.geometry=new THREE.BufferGeometry().setFromPoints(axisPoints);
     axisLines.visible=axisPoints.length>0 && !inspection.visible;
     selectionFrame.visible = !inspection.visible && !bounds.isEmpty();
@@ -647,13 +657,13 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
       mesh.geometry.dispose();
     }
   }
-  function add(positions,kind,level,cell,beam) {
+  function add(positions,kind,level,cell,beam,corner) {
     const geometry = new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.BufferAttribute(positions,3));
     geometry.computeVertexNormals();
     geometry.computeBoundingBox();
     const mesh = new THREE.Mesh(geometry,materials.get(kind));
-    mesh.userData = {kind,level,cell,beam};
+    mesh.userData = {kind,level,cell,beam,corner};
     model.add(mesh);
   }
   async function update(cells,selection,group,first,level,assembly) {
@@ -690,7 +700,11 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
       if (requested!==cells || renderedAssembly!==assembly) return;
       clear(); guideLayout=null;
       for (const [z,layer] of layers) for (const piece of layer.values()) add(pieceMesh(piece,layer,sources,assembly,offsets),piece.shape,z,cellKey(piece.x,piece.y),piece.beam);
-      for (const corner of corners) add(filletMesh(corner,sources.get(filletFile)),'fillet',corner.z);
+      for (const corner of corners) {
+        const {x,y,z}=corner;
+        const neighbors=[cellKey(x-1,y-1),cellKey(x,y-1),cellKey(x,y),cellKey(x-1,y)];
+        add(filletMesh(corner,sources.get(filletFile)),'fillet',z,undefined,undefined,neighbors);
+      }
       highlight();
       message.textContent = '';
       resize();
