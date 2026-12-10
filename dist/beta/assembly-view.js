@@ -2,8 +2,8 @@ import {rotationHandles} from './rotation-handles.js?v=2';
 import * as THREE from 'three';
 import {OrbitControls} from '../vendor/OrbitControls.js';
 import {parseSTL, PITCH} from '../core.js?v=1.9.14';
-import {holeCenterHeight,partHeight, voxelKey, workspaceSize, boardSize, cellKey, levelHeights, splitLayers, insideCorners, pieceMesh, filletMesh, filletFile} from './assembly-solid.js?v=8';
-import {loadTechnicSTL, modelFile, holeAxis} from './technic-assets.js?v=4';
+import {holeCenterHeight,partHeight, voxelKey, workspaceSize, boardSize, cellKey, levelHeights, splitLayers, insideCorners, pieceMesh, filletMesh, filletFile} from './assembly-solid.js?v=9';
+import {loadTechnicSTL, modelFile, holeAxis, hasHole} from './technic-assets.js?v=5';
 
 export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,pointTool,firstPoint,rotateSelection,editing) {
   const renderer = new THREE.WebGLRenderer({antialias:true, alpha:true});
@@ -421,7 +421,7 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
     draw();
   }
   new ResizeObserver(resize).observe(host);
-  const materials = new Map(Object.entries({square:0xd37694,'one-rounded':0xdeb341,'two-rounded':0x5e639e,fillet:0x318da1})
+  const materials = new Map(Object.entries({square:0xd37694,'solid-square':0x437d73,'one-rounded':0xdeb341,'two-rounded':0x5e639e,fillet:0x318da1})
     .map(([key,color])=>[key,new THREE.MeshStandardMaterial({color,roughness:.7})]));
   const sources = new Map();
   const ghost = new THREE.Group();
@@ -477,7 +477,7 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
   function showGhost(plan) {
     if (!plan.length || inspection.visible) return clearGhost();
     ghostPlan = plan;
-    const missing = [...new Set(plan.map(modelFile))].filter(file=>!sources.has(file));
+    const missing = [...new Set(plan.map(modelFile).filter(Boolean))].filter(file=>!sources.has(file));
     if (missing.length) {
       ghost.visible = false;
       draw();
@@ -652,7 +652,7 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
       if (chosen) {
         bounds.expandByObject(mesh);
         const piece=requested.get(mesh.userData.cell);
-        if(piece && nav('axes').checked) {
+        if(hasHole(piece) && nav('axes').checked) {
           const a=new THREE.Vector3(piece.x*PITCH,-piece.y*PITCH,baseHeight+holeCenterHeight(piece));
           const axis=holeAxis(piece), key=axis==='vertical'?'z':axis;
           const b=a.clone(); a[key]-=workspaceSize; b[key]+=workspaceSize; axisPoints.push(a,b);
@@ -746,7 +746,7 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
     requested = cells;
     const layers=splitLayers(assembly);
     const corners=[...layers].flatMap(([z,layer])=>insideCorners(layer).map(c=>({...c,z,base:offsets[z]})));
-    const files = new Set([...assembly.values()].map(modelFile));
+    const files = new Set([...assembly.values()].map(modelFile).filter(Boolean));
     if (corners.length) files.add(filletFile);
     try {
       await Promise.all([...files].map(async file=>{

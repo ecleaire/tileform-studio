@@ -132,6 +132,10 @@ button:disabled { opacity: .5; cursor: default; }
 .maker-piece[data-shape="square"] {
   --piece: #d37694;
 }
+.maker-piece[data-shape="solid-square"] {
+  --piece: #437d73;
+  background: var(--piece);
+}
 .maker-piece[data-shape="one-rounded"] {
   --piece: #deb341;
   border-radius: 50% 0 0 0;
@@ -520,7 +524,8 @@ button:disabled { opacity: .5; cursor: default; }
 #maker-recover { position:absolute; right:4px; bottom:4px; z-index:2; }
 #technic-assembly .assembly-editor.view-only { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
 .library-tools select,.library-tools input,.project-options input:not([hidden]),.project-options select { max-width:100%; }
-.precision-tools label,.display-options label,.library-tools label { display:block; }
+.precision-tools label,.display-options label,.library-tools label:not([hidden]) { display:block; }
+#maker-template-length { width:6ch; }
 .precision-tools input { width:5em; }
 
 #reset-beta-confirm { background: #932f30; color: white; }

@@ -58,8 +58,9 @@ try{
       return response.ok&&(await response.text())===betaPage;
     },'published beta for '+version,180000);
     const {modelFile,presets}=await import('../dist/beta/technic-assets.js');
-    const technicModels=[...presets].flatMap(shape=>['vertical','horizontal'].map(bore=>'beta/assets/'+modelFile({shape,bore})));
-    for(const file of [...technicModels,'index.html','beta/assembly-view.js','beta/rotation-handles.js','beta/technic.css','beta/favicon.svg','beta/technic-assets.js','beta/assembly.js','beta/project.js','beta/share-link.js','beta/live-design.js','beta/assembly-solid.js','beta/assets/MetaFillet.stl','typography.css','guide.html','en.html','guide.css','sitemap.xml','changelog.html','changelog.css','history-dialog.js','history-dialog.css','formats.js','app.js','core.js','settings.js','split.js','split-panel.js','split-preview.js','language.js','export-worker.js','solid.js','style.css','assets/corner.stl','assets/edge.stl','assets/center.stl','assets/v2/corner.stl','assets/v2/edge.stl','assets/v2/center.stl','assets/v3/corner.stl','assets/v3/edge.stl','assets/v3/center.stl','vendor/manifold.wasm']){
+    const technicModels=[...presets].flatMap(shape=>['vertical','horizontal'].map(bore=>modelFile({shape,bore})))
+      .filter(Boolean).map(file=>'beta/assets/'+file);
+    for(const file of [...technicModels,'index.html','beta/assembly-view.js','beta/rotation-handles.js','beta/technic.css','beta/favicon.svg','beta/technic-assets.js','beta/assembly.js','beta/project.js','beta/share-link.js','beta/live-design.js','beta/assembly-solid.js','beta/assembly-templates.js','beta/assets/MetaFillet.stl','typography.css','guide.html','en.html','guide.css','sitemap.xml','changelog.html','changelog.css','history-dialog.js','history-dialog.css','formats.js','app.js','core.js','settings.js','split.js','split-panel.js','split-preview.js','language.js','export-worker.js','solid.js','style.css','assets/corner.stl','assets/edge.stl','assets/center.stl','assets/v2/corner.stl','assets/v2/edge.stl','assets/v2/center.stl','assets/v3/corner.stl','assets/v3/edge.stl','assets/v3/center.stl','vendor/manifold.wasm']){
       const response=await fetch(origin+'/'+file+'?v='+version,{signal:AbortSignal.timeout(15000),cache:'no-store'});
       assert.equal(response.status,200,'published '+file);
       const digest=buffer=>createHash('sha256').update(buffer).digest('hex');
@@ -1056,6 +1057,61 @@ try{
   await click('#maker-clear');
   const chooseCell=(x,y)=>click('[data-cell="'+(21*y+x)+'"]');
   const savedParts=()=>evaluate("JSON.parse(localStorage.getItem('tileform.beta.assembly.v1')).pieces");
+  await click('[name="maker-shape"][value="solid-square"]');
+  assert.equal(await evaluate("document.querySelector('#maker-bore').hidden"),true);
+  await chooseCell(5,5);
+  assert.equal((await savedParts())[0].shape,'solid-square');
+  await poll(async()=>(await previewParts()).length===1,'solid filler in 3D');
+  assert.equal(await evaluate("document.querySelector('#maker-selected-bore').hidden"),true);
+  await evaluate('window.__lastExport=null');
+  await click('#maker-export-menu');
+  await click('#maker-export');
+  await poll(()=>evaluate('Boolean(window.__lastExport)'),'solid filler STL');
+  assert.deepEqual(await exportedMesh(),{dimensions:[7.8,7.8,7.8],closed:true,euler:2});
+  await click('[name="maker-shape"][value="square"]');
+  await setField('maker-bore-axis','vertical','change');
+  await chooseCell(6,5);
+  await evaluate('window.__lastExport=null');
+  await click('#maker-export-menu');
+  await click('#maker-export');
+  await poll(()=>evaluate('Boolean(window.__lastExport)'),'filler joins the adjacent holed part');
+  assert.deepEqual(await exportedMesh(),{dimensions:[15.8,7.8,7.8],closed:true,euler:0});
+  await click('#maker-clear');
+  await click('.builtin-templates summary');
+  for (const [id,count] of [['frame-15x11',48],['frame-11x7',32],['frame-7x5',20],['angle-3x5',7],['i-3x5',9]]) {
+    await setField('maker-builtin-template',id,'change');
+    await click('#maker-builtin-template-place');
+    assert.equal(await evaluate("document.querySelector('#maker-mode').textContent"),'テンプレートを配置');
+    if (id==='frame-15x11') {
+      await chooseCell(20,20);
+      assert.equal((await savedParts()).length,0,'a template cannot extend outside the workplane');
+    }
+    await chooseCell(3,3);
+    assert.equal((await savedParts()).length,count);
+    if (id==='i-3x5') {
+      await poll(async()=>(await previewParts()).length>=count,'I-shaped template in 3D');
+      assert.equal((await savedParts()).filter(p=>p.bore==='horizontal').length,3);
+    }
+    await click('#maker-undo');
+    assert.equal((await savedParts()).length,0,'undo removes the entire template');
+  }
+  await setField('maker-builtin-template','straight','change');
+  await setField('maker-template-length','1','input');
+  await click('#maker-builtin-template-place');
+  assert.equal(await evaluate("document.querySelector('#maker-template-length').validity.rangeUnderflow"),true);
+  for (const length of [2,5]) {
+    await setField('maker-template-length',String(length),'input');
+    await click('#maker-builtin-template-place');
+    await chooseCell(3,3);
+    const parts=await savedParts();
+    assert.deepEqual(parts.map(p=>p.shape),['two-rounded',...Array(length-2).fill('square'),'two-rounded']);
+    assert.ok(parts.every(p=>!p.beam),'template cells remain individually editable');
+    await chooseCell(3,3);
+    await click('#maker-delete');
+    assert.equal((await savedParts()).length,length-1,'delete one template cell');
+    await click('#maker-clear');
+  }
+  await click('.builtin-templates summary');
   await click('[name="maker-shape"][value="beam"]');
   await setField('maker-bore-axis','y','change');
   await click('#maker-endpoints');

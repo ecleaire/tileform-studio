@@ -7,7 +7,7 @@
   <title>テクニックパーツ設計 | Tileform Studio Beta</title>
   <meta name="description" content="テクニック用ビームを設計し、1Lパーツを組み立ててSTLで書き出せます。">
   <link rel="icon" type="image/svg+xml" href="./beta/favicon.svg">
-  <link rel="stylesheet" href="./beta/technic.css?v=33">
+  <link rel="stylesheet" href="./beta/technic.css?v=34">
   <script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script>
 </head>
 <body class="technic-site">
@@ -130,6 +130,7 @@
         <button type="button" name="maker-shape" value="one-rounded" aria-pressed="false"><span class="shape-icon maker-piece" data-shape="one-rounded" aria-hidden="true"></span><span>1L 片端丸型</span></button>
         <button type="button" name="maker-shape" value="two-rounded" aria-pressed="false"><span class="shape-icon maker-piece" data-shape="two-rounded" aria-hidden="true"></span><span>1L 両端丸型</span></button>
         <button type="button" name="maker-shape" value="beam" aria-pressed="false"><span class="beam-icon" aria-hidden="true"></span><span>直線ビーム</span></button>
+        <button type="button" name="maker-shape" value="solid-square" aria-pressed="false"><span class="shape-icon maker-piece" data-shape="solid-square" aria-hidden="true"></span><span>1L 穴なしブロック</span></button>
       </fieldset>
       <div id="maker-placement" hidden>
         <span>空きマスやパーツの面を押して配置</span>
@@ -186,6 +187,18 @@
       <details class="display-options"><summary>表示設定</summary>
         <label><input type="checkbox" id="maker-isolate">他の段を半透明にする</label>
         <label><input type="checkbox" id="maker-axes">選択した穴の中心線</label>
+      </details>
+      <details class="library-tools builtin-templates"><summary>テンプレート</summary>
+        <select id="maker-builtin-template" aria-label="テンプレート">
+          <option value="frame-15x11">15×11 フレーム</option>
+          <option value="frame-11x7">11×7 フレーム</option>
+          <option value="frame-7x5">7×5 フレーム</option>
+          <option value="angle-3x5">3×5 L字</option>
+          <option value="i-3x5">3×5 I字</option>
+          <option value="straight">直線パーツ</option>
+        </select>
+        <label id="maker-template-length-field" hidden><span>長さ（マス）</span> <input id="maker-template-length" type="number" min="2" step="1" value="2" required></label>
+        <button type="button" id="maker-builtin-template-place">配置する</button>
       </details>
       <details class="library-tools"><summary>登録した組み合わせ</summary>
         <label>組み合わせ名 <input id="maker-template-name" maxlength="80"></label>
@@ -320,7 +333,7 @@
 </dialog>
 <script type="module">
 import {browserSettings} from './settings.js?v=1.9.14-beta.1';
-import {setupLanguage} from './language.js?v=1.9.14-beta.32';
+import {setupLanguage} from './language.js?v=1.9.14-beta.33';
 document.querySelector('#beta-version').textContent='v'+document.documentElement.dataset.serviceVersion;
 setupLanguage(() => {}, browserSettings(true));
 const help = document.querySelector('#beta-help');
@@ -328,6 +341,6 @@ const helpButton = document.querySelector('#help-open');
 helpButton.onclick = () => help.showModal();
 help.onclose = () => helpButton.focus();
 </script>
-<script type="module" src="./beta/assembly.js?v=30"></script>
+<script type="module" src="./beta/assembly.js?v=31"></script>
 </body>
 </html>

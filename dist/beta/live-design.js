@@ -1,4 +1,4 @@
-import {serializeProject,parseProject} from './project.js?v=5';
+import {serializeProject,parseProject} from './project.js?v=6';
 
 const maxDesignLength=4*1024*1024;
 const wireChunk=8000;

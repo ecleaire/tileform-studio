@@ -1,10 +1,11 @@
 import {browserSettings} from '../settings.js?v=1.9.14-beta.1';
-import {partWidth, loadTechnicSTL, presets, modelFile, boreDiameter, holeAxis, withHoleAxis, rollPart} from './technic-assets.js?v=4';
-import {boardSize, holeCenterHeight, workspaceSize, buildAssembly, cellKey, voxelKey, splitLayers, levelHeights, filletFile, insideCorners} from './assembly-solid.js?v=8';
+import {partWidth, loadTechnicSTL, presets, modelFile, boreDiameter, holeAxis, withHoleAxis, rollPart, hasHole} from './technic-assets.js?v=5';
+import {boardSize, holeCenterHeight, workspaceSize, buildAssembly, cellKey, voxelKey, splitLayers, levelHeights, filletFile, insideCorners} from './assembly-solid.js?v=9';
 
-import {directions as steps,parseProject,parseNotes,serializeProject} from './project.js?v=5';
+import {directions as steps,parseProject,parseNotes,serializeProject} from './project.js?v=6';
 import {createShareLink,readShareLink} from './share-link.js?v=1';
-import {liveDesign,invitationLink,readInvitationLink} from './live-design.js?v=2';
+import {liveDesign,invitationLink,readInvitationLink} from './live-design.js?v=3';
+import {assemblyTemplates,straightTemplate} from './assembly-templates.js?v=1';
 import {PITCH} from '../core.js?v=1.9.14';
 const storage = browserSettings(true);
 const key = 'tileform.assembly.v1';
@@ -25,7 +26,7 @@ const line = [
   {x:11,y:10,shape:'two-rounded',turn:1}
 ];
 const fromPieces = pieces => new Map(pieces.map(piece => [cellKey(piece.x, piece.y),piece]));
-const shapeNames = {square:'1L 角型','one-rounded':'1L 片端丸型','two-rounded':'1L 両端丸型'};
+const shapeNames = {square:'1L 角型','solid-square':'1L 穴なしブロック','one-rounded':'1L 片端丸型','two-rounded':'1L 両端丸型'};
 const inBoard = value => Number.isInteger(value) && value >= 0 && value < boardSize;
 let cells = fromPieces(example), selected = null, moving = false, exporting = false, focusCell = cellKey(4,4);
 let level=0, assembly=new Map(cells), clipboard, notes=[];
@@ -45,7 +46,7 @@ levelInput.onchange=()=>{
 };
 const history = [], redoHistory = [];
 let copying = false, view, placementBore = 'vertical';
-let tool = '', start = null, batch = new Set();
+let tool = '', start = null, batch = new Set(), pasteSource, placingTemplate=false;
 const prompts = {
   range:['範囲の始点を選んでください。','範囲の対角を選んでください。'],
   endpoints:['ビームの始点を選んでください。','ビームの終点を選んでください。'],
@@ -54,6 +55,7 @@ const prompts = {
 function resetTool() {
   tool = '';
   start = null;
+  pasteSource=undefined; placingTemplate=false;
   get('distance-result').textContent = '';
 }
 function toggleTool(name) {
@@ -135,7 +137,7 @@ function render() {
   get('placement').hidden=!activeShape || Boolean(tool);
   const shapeName=activeShape==='beam'?'直線ビーム':shapeNames[activeShape];
   get('mode').classList.toggle('placing',Boolean(activeShape && !tool));
-  get('mode').textContent = ({note:'メモを配置',workplane:'作業面を選択',align:'穴中心を整列',multi:'複数選択',range:'範囲選択',endpoints:'始点・終点で配置',distance:'穴中心間距離',mirror:'左右反転して複製',paste:'貼り付け'})[tool] || (copying ? '複製モード' : activeShape ? shapeName+'を配置' : '移動モード');
+  get('mode').textContent = ({note:'メモを配置',workplane:'作業面を選択',align:'穴中心を整列',multi:'複数選択',range:'範囲選択',endpoints:'始点・終点で配置',distance:'穴中心間距離',mirror:'左右反転して複製',paste:placingTemplate?'テンプレートを配置':'貼り付け'})[tool] || (copying ? '複製モード' : activeShape ? shapeName+'を配置' : '移動モード');
   showBeamOptions();
   const members = boreSelection();
   get('raise').disabled=!members.length || level+1>=boardSize || heights[level+1]>=workspaceSize;
@@ -146,12 +148,14 @@ function render() {
     members[0]?.beam ? '直線ビーム' : shapeNames[members[0]?.shape] ?? '';
   get('group').disabled=objects.size<2 || members.every(p=>p.group && p.group===members[0].group);
   get('ungroup').disabled=!members.some(p=>p.group);
-  for(const id of ['tool-align','tool-mirror']) get(id).disabled=!members.length;
-  get('bore').hidden = !activeShape;
+  get('tool-align').disabled=get('align').disabled=!hasHole(cells.get(selected));
+  get('tool-mirror').disabled=!members.length;
+  get('bore').hidden = !activeShape || !hasHole({shape:activeShape});
   get('bore-axis').value = placementBore;
-  get('selected-bore').hidden = !members.length;
-  const axis = members.length ? holeAxis(members[0]) : 'vertical';
-  get('selected-axis').value = members.every(p=>holeAxis(p)===axis) ? axis : '';
+  const bored = members.filter(hasHole);
+  get('selected-bore').hidden = !bored.length;
+  const axis = bored.length ? holeAxis(bored[0]) : 'vertical';
+  get('selected-axis').value = bored.every(p=>holeAxis(p)===axis) ? axis : '';
   for (const button of buttons) {
     const index = Number(button.dataset.cell), piece = cells.get(index);
     const x = index % boardSize, y = Math.floor(index / boardSize);
@@ -485,7 +489,7 @@ function rectangle(a,b) {
   return keys;
 }
 function usePoint(index) {
-  if (tool==='distance' && !cells.has(index)) return;
+  if (tool==='distance' && !hasHole(cells.get(index))) return;
   if (start===null) {
     if (tool==='endpoints' && cells.has(index)) { status.textContent='配置できる空きマスが足りません。'; return; }
     start=index;
@@ -510,7 +514,7 @@ function usePoint(index) {
   render();
 }
 function pastePlan(x,y) {
-  return clipboard.map(p=>({...p,x:x+p.x,y:y+p.y,blocked:!inBoard(x+p.x)||!inBoard(y+p.y)||cells.has(cellKey(x+p.x,y+p.y))}));
+  return pasteSource.map(p=>({...p,x:x+p.x,y:y+p.y,blocked:!inBoard(x+p.x)||!inBoard(y+p.y)||cells.has(cellKey(x+p.x,y+p.y))}));
 }
 function footprint(x,y,source,gestureStart) {
   const plan=planAt(x,y,source,gestureStart);
@@ -727,7 +731,7 @@ get('align').onclick=()=>{
 };
 function alignTo(index,z) {
   const pivot=cells.get(selected), parts=boreSelection();
-  if(!pivot || !assembly.has(voxelKey(index%boardSize,Math.floor(index/boardSize),z))) return;
+  if(!hasHole(pivot) || !hasHole(assembly.get(voxelKey(index%boardSize,Math.floor(index/boardSize),z)))) return;
   const axis=get('align-axis').value;
   const dx=axis==='X'?index%boardSize-pivot.x:0,dy=axis==='Y'?Math.floor(index/boardSize)-pivot.y:0;
   const target=axis==='Z'?z:level, updated=new Map(assembly), keys=new Set();
@@ -774,7 +778,7 @@ function selectCell(index) {
       cloneLinks(p,ids);
       const k=cellKey(p.x,p.y); keys.add(k); next.set(k,p); added.push(p);
     }
-    edit(next,index,keys.size>1?keys:new Set(),added,null,'貼り付け'); return;
+    edit(next,index,!placingTemplate && keys.size>1?keys:new Set(),added,null,placingTemplate?'テンプレートを配置':'貼り付け'); return;
   }
   if (prompts[tool]) return usePoint(index);
   if (tool==='mirror' || (copying && batch.size)) return batchEdit(x,y,selected,tool || 'copy');
@@ -906,11 +910,26 @@ function copySelection() {
   get('paste').disabled=false;
   status.textContent='コピーしました。';
 }
-function armPaste() {
-  if (!clipboard) return;
+function armPaste(parts=clipboard,template=false) {
+  if (!parts) return;
   resetTool(); tool='paste'; activeShape=null; copying=moving=false;
-  status.textContent='貼り付け先を選んでください。'; render();
+  pasteSource=parts;
+  placingTemplate=template;
+  status.textContent=template?'テンプレートの配置先を選んでください。':'貼り付け先を選んでください。';
+  render();
 }
+const templatePicker=get('builtin-template'), templateLength=get('template-length');
+templateLength.max=boardSize;
+function updateTemplateLength() {
+  get('template-length-field').hidden=templatePicker.value!=='straight';
+}
+templatePicker.onchange=updateTemplateLength;
+updateTemplateLength();
+get('builtin-template-place').onclick=()=>{
+  if(templatePicker.value==='straight') {
+    if(templateLength.reportValidity()) armPaste(straightTemplate(templateLength.valueAsNumber),true);
+  } else armPaste(assemblyTemplates.get(templatePicker.value),true);
+};
 get('repeat').onclick=()=>{
   const count=get('repeat-count'),gap=get('repeat-gap'),axis=get('repeat-axis').value;
   if(!count.reportValidity()||!gap.reportValidity()) return;
@@ -958,7 +977,7 @@ get('show-parts').onclick=()=>{
   status.textContent='隠したパーツをすべて表示しました。';
 };
 get('clipboard-copy').onclick=copySelection;
-get('paste').onclick=armPaste;
+get('paste').onclick=()=>armPaste();
 document.addEventListener('keydown', event => {
   if (event.defaultPrevented || event.isComposing || event.altKey || !(event.ctrlKey || event.metaKey)) return;
   if (document.querySelector('dialog[open]') || event.target.closest('input, textarea, select, [contenteditable]')) return;
@@ -1427,7 +1446,7 @@ function confirmSeparateParts(count,components) {
 }
 
 async function loadAssemblyFiles(layout) {
-  const filenames = new Set([...layout.values()].map(modelFile));
+  const filenames = new Set([...layout.values()].map(modelFile).filter(Boolean));
   if ([...splitLayers(layout).values()].some(layer=>insideCorners(layer).length)) filenames.add(filletFile);
   return new Map(await Promise.all([...filenames].map(async file=>[file,await loadTechnicSTL(file)])));
 }
@@ -1505,7 +1524,7 @@ get('rotate-forward').onclick=()=>rotateSelection('x',1,true);
 get('rotate-side').onclick=()=>rotateSelection('y',1,true);
 
 // Keep grid editing available while the 3D renderer starts.
-import('./assembly-view.js?v=16').then(({createView}) => {
+import('./assembly-view.js?v=17').then(({createView}) => {
   const selectFromView=index=>{
     const selecting=!tool && !copying && !activeShape && cells.has(index);
     selectCell(index);

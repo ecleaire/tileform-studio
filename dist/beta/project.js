@@ -1,5 +1,5 @@
-import {boardSize,voxelKey} from './assembly-solid.js?v=8';
-import {presets,boreDiameter} from './technic-assets.js?v=4';
+import {boardSize,voxelKey} from './assembly-solid.js?v=9';
+import {presets,boreDiameter} from './technic-assets.js?v=5';
 
 export const directions = [[1,0],[0,1],[-1,0],[0,-1]];
 export function serializeProject(cells,notes=[]) {

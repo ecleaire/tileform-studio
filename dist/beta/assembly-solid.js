@@ -1,5 +1,5 @@
 import {binarySTL, indexedMesh, parseSTL, PITCH} from '../core.js?v=1.9.14';
-import {partWidth, modelFile, holeAxis} from './technic-assets.js?v=4';
+import {partWidth, modelFile, holeAxis, hasHole} from './technic-assets.js?v=5';
 
 export const workspaceSize = 175;
 export const boardSize = Math.floor(workspaceSize / PITCH);
@@ -33,7 +33,7 @@ const layerClearance = PITCH - partWidth;
 const layerJoin = layerClearance / 2 + overlap;
 const layerBlend = 0.18;
 const quadrants = [[-1,-1],[1,-1],[1,1],[-1,1]];
-const roundedCorners = {square:0, 'one-rounded':1, 'two-rounded':2};
+const roundedCorners = {square:0, 'solid-square':0, 'one-rounded':1, 'two-rounded':2};
 
 export function insideCorners(cells) {
   const corners = [];
@@ -65,6 +65,16 @@ function closeSeam(value, negative, positive) {
   return value + Math.sign(value) * blend * (PITCH / 2 - half + overlap);
 }
 
+const blockSize = [partWidth,partWidth,partWidth];
+const blockVertices = [[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]];
+const blockFaces = [[0,3,2,1],[4,5,6,7],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]];
+const solidBlock = {
+  size:blockSize,
+  // Use the same XY origin as parseSTL so the block shares the grid cell center.
+  positions:blockFaces.flatMap(([a,b,c,d])=>[a,b,c,a,c,d].flatMap(i=>
+    blockVertices[i].map((n,axis)=>n*partWidth-(axis<2 ? PITCH/2 : 0))))
+};
+
 export function pieceMesh(piece, cells, sources, assembly, offsets) {
   const {x,y,turn,thickness=partWidth} = piece;
   const horizontal = piece.bore==='horizontal';
@@ -72,7 +82,7 @@ export function pieceMesh(piece, cells, sources, assembly, offsets) {
   const right = x < boardSize-1 && cells.has(cellKey(x+1, y));
   const top = cells.has(cellKey(x, y-1));
   const bottom = cells.has(cellKey(x, y+1));
-  const {positions, size} = sources.get(modelFile(piece));
+  const {positions, size} = (hasHole(piece) ? sources.get(modelFile(piece)) : solidBlock);
   const result = new Float32Array(positions.length);
   const level=piece.z ?? 0;
   const below=assembly?.get(voxelKey(x,y,level-1)), above=assembly?.get(voxelKey(x,y,level+1));
