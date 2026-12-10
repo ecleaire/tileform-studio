@@ -454,7 +454,9 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
     nav('endpoint-count').textContent='';
     if (marquee.visible) { marquee.visible=false; draw(); }
   }
+  let lastPreviewCell;
   function previewCell(x,y,gestureStart) {
+    if (x>=0 && x<boardSize && y>=0 && y<boardSize) lastPreviewCell=[x,y];
     if(pointTool()==='note' || pointTool()==='workplane') return clearPreview();
     const anchor=firstPoint() ?? gestureStart;
     marquee.visible=pointTool()==='range' && anchor!=null;
@@ -771,5 +773,6 @@ export function createView(host,selectCell,movePart,canMove,footprint,isPlacing,
       message.textContent = '3Dモデルを読み込めませんでした。';
     }
   }
-  return {update,inspect,previewCell,clearPreview,markCells,markBounds};
+  return {update,inspect,previewCell,clearPreview,markCells,markBounds,
+    repeatPreview:()=>{ if (lastPreviewCell) previewCell(...lastPreviewCell); }};
 }

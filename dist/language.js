@@ -59,6 +59,7 @@ const english = {
   "直線パーツ": "Straight parts",
   "長さ（マス）": "Length (cells)",
   "テンプレートを配置": "Place template",
+  "配置前に右へ90°回転": "Rotate 90° clockwise before placing",
   "テンプレートの配置先を選んでください。": "Choose where to place the template.",
   "組み合わせ名": "Assembly name",
   "選択を登録": "Save selection",

@@ -46,7 +46,7 @@ levelInput.onchange=()=>{
 };
 const history = [], redoHistory = [];
 let copying = false, view, placementBore = 'vertical';
-let tool = '', start = null, batch = new Set(), pasteSource, placingTemplate=false;
+let tool = '', start = null, batch = new Set(), pasteSource, placingTemplate=false, templateAngle=0;
 const prompts = {
   range:['範囲の始点を選んでください。','範囲の対角を選んでください。'],
   endpoints:['ビームの始点を選んでください。','ビームの終点を選んでください。'],
@@ -55,7 +55,7 @@ const prompts = {
 function resetTool() {
   tool = '';
   start = null;
-  pasteSource=undefined; placingTemplate=false;
+  pasteSource=undefined; placingTemplate=false; templateAngle=0;
   get('distance-result').textContent = '';
 }
 function toggleTool(name) {
@@ -136,7 +136,9 @@ function render() {
   get('note').setAttribute('aria-pressed',String(tool==='note'));
   get('placement').hidden=!activeShape || Boolean(tool);
   const shapeName=activeShape==='beam'?'直線ビーム':shapeNames[activeShape];
-  get('mode').classList.toggle('placing',Boolean(activeShape && !tool));
+  get('template-rotate').hidden=!(tool==='paste' && placingTemplate);
+  get('template-angle').textContent=templateAngle+'°';
+  get('mode').classList.toggle('placing',Boolean((activeShape && !tool) || (tool==='paste' && placingTemplate)));
   get('mode').textContent = ({note:'メモを配置',workplane:'作業面を選択',align:'穴中心を整列',multi:'複数選択',range:'範囲選択',endpoints:'始点・終点で配置',distance:'穴中心間距離',mirror:'左右反転して複製',paste:placingTemplate?'テンプレートを配置':'貼り付け'})[tool] || (copying ? '複製モード' : activeShape ? shapeName+'を配置' : '移動モード');
   showBeamOptions();
   const members = boreSelection();
@@ -435,20 +437,24 @@ function endpointDesign(anchor,x,y,report) {
   return {...design,length:Math.min(boardSize,Math.abs(delta)+1),direction:horizontal?(delta>0?0:2):(delta>0?1:3)};
 }
 
+function clockwisePart(piece,x,y) {
+  const rotated={...piece,x,y,turn:(piece.turn+1)%4};
+  if (piece.pose) rotated.pose=rollPart(piece,'z',-1).pose;
+  if (piece.beam) {
+    rotated.direction=(piece.direction+1)%4;
+    if (piece.axis) rotated.axis=piece.axis==='x'?'y':'x';
+  }
+  return rotated;
+}
+
 function transformed(x,y,source,operation) {
   const pivot = cells.get(source), members = batch.has(source) ? [...batch].map(k=>cells.get(k)) :
     linkedParts(pivot);
   return members.map(piece=>{
     const dx=piece.x-pivot.x, dy=piece.y-pivot.y;
+    if (operation==='rotate') return clockwisePart(piece,x-dy,y+dx);
     const p={...piece,x:x+dx,y:y+dy};
-    if (operation==='rotate') {
-      p.x=x-dy; p.y=y+dx; p.turn=(piece.turn+1)%4;
-      if (piece.pose) p.pose=rollPart(piece,'z',-1).pose;
-      if (piece.beam) {
-        p.direction=(piece.direction+1)%4;
-        if (piece.axis) p.axis=piece.axis==='x'?'y':'x';
-      }
-    } else if (operation==='mirror') {
+    if (operation==='mirror') {
       p.x=x-dx;
       if (piece.pose) p.pose=piece.pose.map((n,i)=>(Math.abs(n)===1?-n:n)*(i===2?-1:1));
       // The one-rounded corner lies in XY when upright and in XZ when side-facing.
@@ -778,7 +784,8 @@ function selectCell(index) {
       cloneLinks(p,ids);
       const k=cellKey(p.x,p.y); keys.add(k); next.set(k,p); added.push(p);
     }
-    edit(next,index,!placingTemplate && keys.size>1?keys:new Set(),added,null,placingTemplate?'テンプレートを配置':'貼り付け'); return;
+    const selection=placingTemplate && !keys.has(index) ? keys.values().next().value : index;
+    edit(next,selection,!placingTemplate && keys.size>1?keys:new Set(),added,null,placingTemplate?'テンプレートを配置':'貼り付け'); return;
   }
   if (prompts[tool]) return usePoint(index);
   if (tool==='mirror' || (copying && batch.size)) return batchEdit(x,y,selected,tool || 'copy');
@@ -917,7 +924,21 @@ function armPaste(parts=clipboard,template=false) {
   placingTemplate=template;
   status.textContent=template?'テンプレートの配置先を選んでください。':'貼り付け先を選んでください。';
   render();
+  if (template) previewTemplate();
 }
+function previewTemplate() {
+  const width=Math.max(...pasteSource.map(p=>p.x))+1;
+  const depth=Math.max(...pasteSource.map(p=>p.y))+1;
+  view?.previewCell(Math.floor((boardSize-width)/2),Math.floor((boardSize-depth)/2));
+}
+get('template-rotate').onclick=()=>{
+  if (tool!=='paste' || !placingTemplate || checkingSupport) return;
+  const bottom=Math.max(...pasteSource.map(p=>p.y));
+  pasteSource=pasteSource.map(p=>clockwisePart(p,bottom-p.y,p.x));
+  templateAngle=(templateAngle+90)%360;
+  render();
+  view?.repeatPreview();
+};
 const templatePicker=get('builtin-template'), templateLength=get('template-length');
 templateLength.max=boardSize;
 function updateTemplateLength() {
@@ -1524,7 +1545,7 @@ get('rotate-forward').onclick=()=>rotateSelection('x',1,true);
 get('rotate-side').onclick=()=>rotateSelection('y',1,true);
 
 // Keep grid editing available while the 3D renderer starts.
-import('./assembly-view.js?v=17').then(({createView}) => {
+import('./assembly-view.js?v=18').then(({createView}) => {
   const selectFromView=index=>{
     const selecting=!tool && !copying && !activeShape && cells.has(index);
     selectCell(index);
@@ -1536,6 +1557,7 @@ import('./assembly-view.js?v=17').then(({createView}) => {
   view = createView(document.querySelector('#maker-view'),selectFromView,movePart,()=>!tool && !activeShape && !copying,footprint,()=>Boolean(activeShape || copying || tool==='mirror' || tool==='paste'),()=>prompts[tool] || tool==='note' || tool==='workplane' ? tool : '',()=>start,rotateSelection,{editNote,selectWorkplane,isPartHidden,stackOn,facePlan,alignTo,aligning:()=>tool==='align',resizeBeam,beam:()=>groupOf(cells.get(selected)),adding:()=>Boolean(activeShape && !tool && !copying)});
   refreshView = () => view.update(cells,selected,batch,start,level,assembly,notes);
   refreshView();
+  if (tool==='paste' && placingTemplate) previewTemplate();
 }).catch(() => {
   document.querySelector('#maker-view-status').textContent = '3Dビューを開始できませんでした。';
 });

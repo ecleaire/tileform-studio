@@ -1077,6 +1077,11 @@ try{
   await poll(()=>evaluate('Boolean(window.__lastExport)'),'filler joins the adjacent holed part');
   assert.deepEqual(await exportedMesh(),{dimensions:[15.8,7.8,7.8],closed:true,euler:0});
   await click('#maker-clear');
+  const rotateTemplate=()=>click('#maker-template-rotate');
+  const templateAngle=()=>evaluate("document.querySelector('#maker-template-angle').textContent");
+  const hoverTemplateCell=(x,y)=>evaluate(`document.querySelector('[data-cell="${21*y+x}"]').dispatchEvent(new PointerEvent('pointerover',{bubbles:true}))`);
+  const templatePreviewCells=()=>evaluate(`window.__tileformScenes.find(s=>s.getObjectByName('technic-assembly'))
+    .getObjectByName('placement-preview').children.map(m=>[m.position.x/8,Math.round(-m.position.y/8),m.material.color.getHex()])`);
   await click('.builtin-templates summary');
   for (const [id,count] of [['frame-15x11',48],['frame-11x7',32],['frame-7x5',20],['angle-3x5',7],['i-3x5',9]]) {
     await setField('maker-builtin-template',id,'change');
@@ -1086,8 +1091,24 @@ try{
       await chooseCell(20,20);
       assert.equal((await savedParts()).length,0,'a template cannot extend outside the workplane');
     }
+    if (id==='frame-15x11') {
+      await hoverTemplateCell(3,3);
+      await rotateTemplate();
+      assert.equal(await templateAngle(),'90°');
+      await poll(async()=>{
+        const cells=await templatePreviewCells();
+        return cells.length===count && Math.max(...cells.map(([x])=>x))===13 && Math.max(...cells.map(([,y])=>y))===17;
+      },'rotated rectangular template preview');
+    }
     await chooseCell(3,3);
-    assert.equal((await savedParts()).length,count);
+    const placed=await savedParts();
+    assert.equal(placed.length,count);
+    assert.equal(await evaluate("document.querySelector('#maker-template-rotate').hidden"),true);
+    if (id==='frame-15x11') {
+      assert.equal(Math.max(...placed.map(p=>p.x)),13);
+      assert.equal(Math.max(...placed.map(p=>p.y)),17);
+      assert.equal(placed.find(p=>p.x===13 && p.y===4).turn,1,'side-facing holes rotate with the frame');
+    }
     if (id==='i-3x5') {
       await poll(async()=>(await previewParts()).length>=count,'I-shaped template in 3D');
       assert.equal((await savedParts()).filter(p=>p.bore==='horizontal').length,3);
@@ -1102,8 +1123,25 @@ try{
   for (const length of [2,5]) {
     await setField('maker-template-length',String(length),'input');
     await click('#maker-builtin-template-place');
+    assert.equal(await templateAngle(),'0°');
+    if (length===5) {
+      await hoverTemplateCell(3,18);
+      await rotateTemplate();
+      await poll(async()=>(await templatePreviewCells()).filter(([,y,color])=>y>20 && color===0xd23841).length===2,'rotated preview marks off-board cells');
+      await chooseCell(3,18);
+      assert.equal((await savedParts()).length,0);
+      for (const angle of ['180°','270°','0°','90°']) {
+        await rotateTemplate();
+        assert.equal(await templateAngle(),angle);
+      }
+      await hoverTemplateCell(3,3);
+      await poll(async()=>JSON.stringify((await templatePreviewCells()).map(p=>p.slice(0,2)))===JSON.stringify([[3,3],[3,4],[3,5],[3,6],[3,7]]),'rotated straight part preview');
+    }
     await chooseCell(3,3);
     const parts=await savedParts();
+    if (length===5) {
+      assert.deepEqual(parts.map(p=>[p.x,p.y,p.turn]),[[3,3,0],[3,4,1],[3,5,1],[3,6,1],[3,7,2]]);
+    }
     assert.deepEqual(parts.map(p=>p.shape),['two-rounded',...Array(length-2).fill('square'),'two-rounded']);
     assert.ok(parts.every(p=>!p.beam),'template cells remain individually editable');
     await chooseCell(3,3);

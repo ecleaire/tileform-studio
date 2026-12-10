@@ -7,7 +7,7 @@
   <title>テクニックパーツ設計 | Tileform Studio Beta</title>
   <meta name="description" content="テクニック用ビームを設計し、1Lパーツを組み立ててSTLで書き出せます。">
   <link rel="icon" type="image/svg+xml" href="./beta/favicon.svg">
-  <link rel="stylesheet" href="./beta/technic.css?v=34">
+  <link rel="stylesheet" href="./beta/technic.css?v=35">
   <script type="importmap">{"imports":{"three":"./vendor/three.js"}}</script>
 </head>
 <body class="technic-site">
@@ -87,7 +87,7 @@
     <figure class="assembly-view">
       <div id="maker-dimensions" hidden><span>全体（幅 × 奥行 × 高さ）</span> <output id="maker-size"></output><br><span>選択パーツ（長さ）</span> <output id="maker-part-length"></output></div>
       <div class="view-stage">
-        <div class="view-mode-label"><span id="maker-mode" role="status">移動モード</span><button type="button" id="maker-live-indicator" hidden>同時編集</button></div>
+        <div class="view-mode-label"><span id="maker-mode" role="status">移動モード</span><button type="button" id="maker-template-rotate" aria-label="配置前に右へ90°回転" title="配置前に右へ90°回転" hidden><span aria-hidden="true">↻</span> <span id="maker-template-angle">0°</span></button><button type="button" id="maker-live-indicator" hidden>同時編集</button></div>
         <div id="maker-view"></div>
         <button type="button" id="maker-panel-edge" aria-label="編集パネル" title="編集パネル" aria-controls="part-inspector" aria-expanded="true"><span aria-hidden="true"></span></button>
         <div class="note-layer"></div>
@@ -333,7 +333,7 @@
 </dialog>
 <script type="module">
 import {browserSettings} from './settings.js?v=1.9.14-beta.1';
-import {setupLanguage} from './language.js?v=1.9.14-beta.33';
+import {setupLanguage} from './language.js?v=1.9.14-beta.34';
 document.querySelector('#beta-version').textContent='v'+document.documentElement.dataset.serviceVersion;
 setupLanguage(() => {}, browserSettings(true));
 const help = document.querySelector('#beta-help');
@@ -341,6 +341,6 @@ const helpButton = document.querySelector('#help-open');
 helpButton.onclick = () => help.showModal();
 help.onclose = () => helpButton.focus();
 </script>
-<script type="module" src="./beta/assembly.js?v=31"></script>
+<script type="module" src="./beta/assembly.js?v=32"></script>
 </body>
 </html>
